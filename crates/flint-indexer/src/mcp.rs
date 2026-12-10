@@ -391,6 +391,12 @@ impl<S: Searcher> Server<S> {
             Ok(mut r) => {
                 if era == Era::Modern {
                     r["resultType"] = json!("complete");
+                    // required on these results at 2026-07-28 (CacheableResult);
+                    // 0 = stale at once, so a client never keeps an old listing
+                    if matches!(method, "server/discover" | "tools/list") {
+                        r["ttlMs"] = json!(0);
+                        r["cacheScope"] = json!("private");
+                    }
                 }
                 json!({"jsonrpc": "2.0", "id": id, "result": r})
             }
@@ -733,6 +739,36 @@ mod tests {
             json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}),
         );
         assert!(r["result"].get("resultType").is_none());
+    }
+
+    #[test]
+    fn modern_discover_and_tools_list_carry_cache_hints_and_nothing_else_does() {
+        // 2026-07-28 requires ttlMs and cacheScope on these results; a
+        // strict client (the Python MCP SDK) refuses the listing without them
+        let f = Fake::default();
+        for m in ["server/discover", "tools/list"] {
+            let r = ask(&mut Server::new(&f), modern(m, json!({})));
+            assert_eq!(r["result"]["ttlMs"], 0, "{m}");
+            assert_eq!(r["result"]["cacheScope"], "private", "{m}");
+        }
+        let r = ask(
+            &mut Server::new(&f),
+            modern(
+                "tools/call",
+                json!({"name": TOOL, "arguments": {"query": "a"}}),
+            ),
+        );
+        assert!(
+            r["result"].get("ttlMs").is_none(),
+            "a search is not cacheable"
+        );
+        assert!(r["result"].get("cacheScope").is_none());
+        let r = ask(
+            &mut legacy_server(&f),
+            json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}),
+        );
+        assert!(r["result"].get("ttlMs").is_none());
+        assert!(r["result"].get("cacheScope").is_none());
     }
 
     #[test]

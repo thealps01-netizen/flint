@@ -464,8 +464,7 @@ fn path_tables(
             })
         });
     // parent positions come first, so one forward sweep inherits scores
-    for pos in 0..tree.order.len() {
-        let pp = tree.parent_pos[pos];
+    for (pos, &pp) in tree.parent_pos[..tree.order.len()].iter().enumerate() {
         if pp != NONE {
             let (pp, pos) = (pp as usize * nt, pos * nt);
             for t in 0..nt {
