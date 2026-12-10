@@ -3,6 +3,12 @@
 All notable changes to Flint are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- New app icon: a rising spark with an F cut out of it. In the
+  notification area it is drawn without the square background, so it
+  stays readable at 16 pixels.
+
 ## 0.1.9 — 2026-12-10
 
 - AI assistants on the newest protocol version (2026-07-28), such as

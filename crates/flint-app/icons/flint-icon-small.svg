@@ -1,0 +1,6 @@
+<!-- Flint app icon at 16 and 20 px (notification area): no tile, the spark fills the
+     square and the F sits on whole pixels. flint-icon.svg is the drawing for 24 px and up. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><defs><linearGradient id="ss" x1="0" y1="0" x2="0" y2="1">
+       <stop offset="0" stop-color="#FFE08A"/><stop offset=".42" stop-color="#FF8A3D"/><stop offset=".75" stop-color="#E5527A"/><stop offset="1" stop-color="#8E66FF"/></linearGradient></defs>
+     <path d="M8.6 0.4C10.4 3.6 14.2 5.8 14.2 10.1A6.2 6.2 0 0 1 1.8 10.1C1.8 7.4 3.5 5.7 4.6 3.8C5 5.5 5.7 6.2 6.4 6.5C6.2 4.2 7.1 2.2 8.6 0.4Z" fill="url(#ss)"/>
+     <path d="M5 6H11.4L10.8 8H7V10H10L9.5 12H7V14.6H5Z" fill="#17131F"/></svg>
