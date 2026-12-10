@@ -5,6 +5,7 @@ import { t, type Key, type Lang } from "./i18n";
 import { actionFor, cycleFocus, pageSize, typesIntoField } from "./keys";
 import { detailsHtml, esc, modifiedOf, moreHtml, rowHtml, sizeText, type Details, type Hit } from "./render";
 import { formatDate } from "./format";
+import { footerHtml, footerItems, type View } from "./footer";
 import { IconLoader } from "./icons";
 import { Sequencer, move } from "./state";
 
@@ -46,6 +47,7 @@ const statusEl = $("status");
 const banner = $("banner");
 const detailsEl = $("details");
 const detailBody = $("detail-body");
+const foot = $("foot");
 
 interface Settings {
   theme: "system" | "dark" | "light";
@@ -67,6 +69,7 @@ function applySettings(s: Settings) {
   list.setAttribute("aria-label", t(lang, "results"));
   nf = new Intl.NumberFormat(lang === "tr" ? "tr-TR" : "en-US");
   nf1 = new Intl.NumberFormat(lang === "tr" ? "tr-TR" : "en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  renderFooter();
   if (input.value) void search();
   else {
     renderBanner(info?.state);
@@ -82,6 +85,9 @@ let hits: Hit[] = [];
 let opened: boolean[] = [];
 let iconKeys: string[] = [];
 let sel = -1;
+/** What the list shows, and the shorter search Enter runs on no results. */
+let view: View = "hint";
+let suggestion: string | null = null;
 let last: Answer | null = null;
 let info: StatusInfo | null = null;
 let notice: string | null = null;
@@ -126,31 +132,51 @@ function showFlash(text: string, ms = 1600) {
   }, ms);
 }
 
-const LOGS = "%LOCALAPPDATA%\\Flint\\logs";
-const SHIELD = '<svg class="i" aria-hidden="true"><use href="#i-shield"/></svg>';
+function renderFooter() {
+  foot.innerHTML = footerHtml(footerItems(view, lang, suggestion));
+}
+
+const glyph = (id: string, cls = "i") => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+/** Windows' administrator shield, on buttons that bring up its prompt. */
+const UAC = glyph("i-uac", "uac");
+/** "Not now" on the Basic mode banner: afterwards only no results mention it. */
+const BASIC_LATER = "flint.basicDismissed";
+
+/** "Enable full indexing…", with the shield and what will happen. */
+const enableFullButton = (hintId: string) =>
+  `<button type="button" class="pr" data-enable-full aria-describedby="${hintId}">${UAC}<span>${esc(t(lang, "enableFull"))}</span></button>`;
 
 function renderBanner(state: SourceState | undefined) {
   let html = "";
   let warn = false;
+  const msg = (text: string, sub?: string, subId = "") =>
+    `<span class="msg">${esc(text)}${sub ? `<span class="sub" id="${subId}">${esc(sub)}</span>` : ""}</span>`;
   switch (state?.kind) {
     case "userMode":
-      html = `<span class="msg">${esc(t(lang, "basic"))}</span><button type="button" id="enable-full">${esc(t(lang, "enableFull"))}</button>`;
+      if (localStorage.getItem(BASIC_LATER) === "1") break;
+      html =
+        msg(t(lang, "basic"), t(lang, "uacHint"), "bn-uac") +
+        enableFullButton("bn-uac") +
+        `<button type="button" class="sec" id="basic-later">${esc(t(lang, "notNow"))}</button>`;
       break;
     case "serviceLost":
       warn = true;
-      html = `<span class="msg">${esc(t(lang, "lost"))}<span class="sub">${esc(t(lang, "lostRecovery", LOGS))}</span></span>`;
+      html =
+        msg(t(lang, "lost"), t(lang, "uacHint"), "bn-uac") +
+        `<button type="button" class="pr" id="restart-indexer" aria-describedby="bn-uac">${UAC}<span>${esc(t(lang, "restartIndexer"))}</span></button>` +
+        `<button type="button" class="sec" id="open-logs">${esc(t(lang, "openLogs"))}</button>`;
       break;
     case "serviceStarting":
-      html = `<span class="msg">${esc(t(lang, "startingService"))}</span>`;
+      html = msg(t(lang, "startingService"));
       break;
     case "versionMismatch":
       warn = true;
-      html = `<span class="msg">${esc(t(lang, "restart"))}</span>`;
+      html = msg(t(lang, "restart"));
       break;
   }
   banner.hidden = !html;
   banner.classList.toggle("warn", warn);
-  banner.innerHTML = html ? SHIELD + html : "";
+  banner.innerHTML = html ? glyph(warn ? "i-warn" : "i-info") + html : "";
 }
 
 // ---- list ---------------------------------------------------------------
@@ -213,6 +239,7 @@ function select(i: number, scroll = true) {
 function renderEmpty() {
   hits = [];
   sel = -1;
+  suggestion = null;
   input.setAttribute("aria-expanded", "false");
   input.removeAttribute("aria-activedescendant");
   detailsEl.hidden = true;
@@ -225,17 +252,22 @@ function renderEmpty() {
       .map(
         (v) =>
           `<li class="${v.state === "scanning" ? "" : "done"}"><span>${esc(v.drive)}</span><span class="bar"><i></i></span><span>${esc(
-            v.state === "scanning" ? t(lang, "scanning") : v.state === "basic" ? t(lang, "basicState") : t(lang, "live"),
-          )} · ${nf.format(v.entries)}</span></li>`,
+            v.state === "scanning"
+              ? `${t(lang, "scanning")} · ${t(lang, "foundSoFar", nf.format(v.entries))}`
+              : `${v.state === "basic" ? t(lang, "basicState") : t(lang, "live")} · ${nf.format(v.entries)}`,
+          )}</span></li>`,
       )
       .join("");
     list.innerHTML = `<div class="msgs"><h2>${esc(t(lang, "welcome"))}</h2><p>${esc(
       t(lang, "welcomeHotkey", hotkeyName),
     )}</p>${scanning.length ? `<p>${esc(t(lang, "welcomeIndexing"))}</p>` : ""}<ul class="drives">${drives}</ul></div>`;
     if (!scanning.length && info && document.hasFocus()) localStorage.setItem("flint.welcomed", "1");
+    view = "welcome";
   } else {
     list.innerHTML = `<div class="hint">${esc(t(lang, "emptyHint"))}</div>`;
+    view = "hint";
   }
+  renderFooter();
 }
 
 /** A shorter query to offer when nothing matched: the last word dropped. */
@@ -252,12 +284,27 @@ function renderNoResults(q: string) {
   input.setAttribute("aria-expanded", "false");
   input.removeAttribute("aria-activedescendant");
   const s = shorter(q);
+  suggestion = s;
+  view = "noresults";
+  // in Basic mode only the user's own folders were searched: say so, and
+  // offer what searches the rest
+  const basic = (last?.source ?? info?.state)?.kind === "userMode";
   const scope = (info?.volumes ?? []).map((v) => v.drive).join(", ");
   list.innerHTML =
     `<div class="msgs"><h2>${esc(t(lang, "noResults", q))}</h2>` +
-    (scope ? `<p>${esc(t(lang, "searched", scope))}</p>` : "") +
-    (s ? `<button class="try" type="button" data-try="${esc(s)}"><svg class="i"><use href="#i-search"/></svg>${esc(t(lang, "tryShorter", s))}</button>` : "") +
+    (basic ? `<p>${esc(t(lang, "searchedOwn"))}</p>` : scope ? `<p>${esc(t(lang, "searched", scope))}</p>` : "") +
+    (s
+      ? `<button class="try" type="button" data-try="${esc(s)}">${glyph("i-search")}<span>${esc(t(lang, "tryShorter", s))}</span><span class="k">Enter</span></button>`
+      : "") +
+    (basic ? `<div class="full">${enableFullButton("nr-uac")}<small id="nr-uac">${esc(t(lang, "uacHint"))}</small></div>` : "") +
     `</div>`;
+  renderFooter();
+}
+
+/** Runs the shorter search offered on no results. */
+function trySuggestion(s: string) {
+  input.value = s;
+  void search();
 }
 
 function renderHits(a: Answer) {
@@ -266,6 +313,9 @@ function renderHits(a: Answer) {
   opened = a.opened ?? [];
   iconKeys = a.iconKeys ?? [];
   input.setAttribute("aria-expanded", String(hits.length > 0));
+  view = "results";
+  suggestion = null;
+  renderFooter();
   const q = input.value;
   list.innerHTML =
     hits.map((h, i) => rowHtml(h, i, false, opened[i] ?? false, lang, iconKeys[i], q, detailCache.get(h.path))).join("") +
@@ -361,6 +411,14 @@ async function act(cmd: "open" | "reveal") {
   }
 }
 
+/** Enter in the field: opens the selected file, or on no results runs
+ *  the shorter search offered there. */
+async function enter() {
+  await pending;
+  if (view === "noresults" && suggestion) trySuggestion(suggestion);
+  else void act("open");
+}
+
 async function copy() {
   const h = hits[sel];
   if (!h) return;
@@ -428,6 +486,8 @@ document.addEventListener("keydown", (e) => {
       break;
     }
     case "open":
+      void enter();
+      break;
     case "reveal":
       void act(a);
       break;
@@ -450,11 +510,7 @@ list.addEventListener("mousedown", (e) => e.preventDefault()); // keep the caret
 list.addEventListener("click", (e) => {
   const target = e.target as HTMLElement;
   const tryBtn = target.closest<HTMLElement>("[data-try]");
-  if (tryBtn) {
-    input.value = tryBtn.dataset.try!;
-    void search();
-    return;
-  }
+  if (tryBtn) return trySuggestion(tryBtn.dataset.try!);
   const row = target.closest<HTMLElement>(".r");
   if (row) select(Number(row.dataset.i), false);
 });
@@ -468,22 +524,42 @@ $("close").addEventListener("mousedown", (e) => e.preventDefault()); // keep the
 $("close").addEventListener("click", () => void getCurrentWindow().hide());
 for (const b of detailsEl.querySelectorAll("button")) b.addEventListener("mousedown", (e) => e.preventDefault());
 
-// "Enable full indexing": one administrator prompt; the window hides while
-// Windows asks, and shows the outcome when it comes back
-banner.addEventListener("click", async (e) => {
-  const b = (e.target as HTMLElement).closest<HTMLButtonElement>("#enable-full");
-  if (!b) return;
+/**
+ * "Enable full indexing…" and "Restart indexer": one administrator
+ * prompt; the window hides while Windows asks, and shows the outcome when
+ * it comes back.
+ */
+async function elevated(b: HTMLButtonElement, cmd: string, done: Key, declined: Key) {
   b.disabled = true;
   try {
-    const r = await invoke<"done" | "declined">("enable_full_indexing");
-    showFlash(t(lang, r === "done" ? "fullEnabled" : "notEnabled"), 4000);
+    const r = await invoke<"done" | "declined">(cmd);
+    showFlash(t(lang, r === "done" ? done : declined), 4000);
     void refreshStatus();
+    if (input.value) void search();
   } catch (err) {
     showFlash(String(err), 8000);
   } finally {
     b.disabled = false;
   }
+}
+
+document.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
+  if (!b) return;
+  if (b.matches("[data-enable-full]")) void elevated(b, "enable_full_indexing", "fullEnabled", "notEnabled");
+  else if (b.id === "restart-indexer") void elevated(b, "restart_indexer", "restarted", "notRestarted");
+  else if (b.id === "open-logs")
+    void invoke("open_logs").then(
+      () => getCurrentWindow().hide(),
+      (err) => showFlash(String((err as { message?: string })?.message ?? err), 8000),
+    );
+  else if (b.id === "basic-later") {
+    localStorage.setItem(BASIC_LATER, "1");
+    renderBanner(last?.source ?? info?.state);
+    input.focus();
+  }
 });
+banner.addEventListener("mousedown", (e) => e.preventDefault()); // keep the caret in the field
 
 // ---- gate timing (tests/gate.mjs sets window.__flintGate) -------------
 
