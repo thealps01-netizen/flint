@@ -3,6 +3,16 @@
 All notable changes to Flint are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.1.9 — 2026-12-10
+
+- AI assistants on the newest protocol version (2026-07-28), such as
+  Hermes Agent, can search through Flint again. That version requires
+  two caching fields, `ttlMs` and `cacheScope`, in the answers to
+  `server/discover` and `tools/list`; Flint left them out, so these
+  assistants refused Flint's tool list and offered no Flint search.
+  Assistants that connect with the `initialize` handshake were not
+  affected.
+
 ## 0.1.8 — 2026-10-31
 
 - Updating no longer fails while an AI assistant is connected to Flint
