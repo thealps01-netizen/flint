@@ -25,8 +25,8 @@ All notable changes to Flint are listed here. Versions follow
   - When the background indexer stops, the banner offers **Restart
     indexer** and **Open logs folder** instead of pointing to Windows
     Services. Buttons that bring up Windows' administrator prompt show
-    its shield and say so beforehand. The Basic mode banner can be
-    dismissed with **Not now**.
+    its shield and say so beforehand. The banner shown when Flint
+    searches only your folders can be dismissed with **Not now**.
   - The footer shows only the keys that do something on the current
     screen, including Ctrl+, for Settings. The **Esc** chip in the
     search bar is now a **Close** button.
@@ -36,6 +36,36 @@ All notable changes to Flint are listed here. Versions follow
   - Screen readers hear the match count once typing pauses, not on
     every keystroke. White labels on violet buttons have more contrast,
     and a focused violet button gets a visible ring.
+- Settings and the launcher speak plainer English and Turkish:
+  - "Basic mode" is now **Your folders only**; full indexing is described
+    as finding files on every drive. Counts say **files and folders**
+    everywhere (on the welcome screen too), and "Search app data
+    folders" is now **Search apps and caches**. Technical names (NTFS,
+    MCP, AppData) stay only in the explanation lines.
+  - Turkish copy reads more naturally (for example "Aranan yerler",
+    "Değiştirme tarihi", "Kaldır: …"), the Space key is called
+    "Boşluk" wherever it is shown or read aloud, and dates two or more
+    days back say "2 gün önce" instead of "evvelsi gün". Relative dates
+    start with a capital letter in both languages.
+- Settings is easier to understand and harder to misuse:
+  - **Full indexing** shows whether it is **On** or **Off** next to its
+    **Turn on…** / **Turn off…** button, which carries Windows'
+    administrator shield.
+  - Changing **Extra folders** or **Search apps and caches** shows
+    **Restart Flint to apply these changes** with a **Restart now**
+    button.
+  - **Clear history** sits under **Opening history**, which says what
+    the history does, and asks once more (**Clear** or **Cancel**)
+    before it clears anything.
+  - **Extra folders** now comes before **Excluded folders**, and
+    **Hidden from AI assistants** has its own **Privacy** section. Each
+    folder list has its own button ("Add extra folder…", "Add excluded
+    folder…", "Add folder hidden from AI…").
+  - A new **Keyboard shortcuts & help** section lists the launcher's
+    keys and has **Show welcome again**. Typing **?** into the empty
+    search field shows the same list in the launcher.
+  - Switches that are off have a visible edge, and screen readers hear
+    each setting's explanation and the shortcut as "Alt+Space".
 
 - New app icon: a rising spark with an F cut out of it. In the
   notification area it is drawn without the square background, so it

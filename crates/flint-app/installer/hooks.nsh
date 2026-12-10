@@ -191,13 +191,13 @@ FunctionEnd
     nsExec::ExecToLog '"$INSTDIR\flint-indexer.exe" install-service'
     Pop $0
     ${If} $0 <> 0
-      DetailPrint "The Flint index service was not set up (exit code $0); Flint runs in basic mode"
+      DetailPrint "The Flint index service was not set up (exit code $0); Flint searches your folders only"
       ${IfNot} ${Silent}
       ${AndIf} $PassiveMode <> 1
         ${If} $LANGUAGE = ${FLINT_LANG_TR}
-          MessageBox MB_ICONEXCLAMATION|MB_OK "Tam dizinleme açılamadı (kod $0). Flint temel modda çalışır; tam dizinlemeyi Flint'ten yeniden deneyebilirsiniz."
+          MessageBox MB_ICONEXCLAMATION|MB_OK "Tam dizinleme açılamadı (kod $0). Flint yalnızca klasörlerinizi arar; tam dizinlemeyi Flint'ten yeniden deneyebilirsiniz."
         ${Else}
-          MessageBox MB_ICONEXCLAMATION|MB_OK "Full indexing could not be turned on (code $0). Flint runs in basic mode; you can try again from Flint."
+          MessageBox MB_ICONEXCLAMATION|MB_OK "Full indexing could not be turned on (code $0). Flint searches your folders only; you can try again from Flint."
         ${EndIf}
       ${EndIf}
     ${EndIf}
