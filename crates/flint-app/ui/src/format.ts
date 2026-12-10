@@ -46,3 +46,22 @@ export function formatDate(unixSecs: number, nowMs: number, lang: Lang): string 
   }
   return String(then.getFullYear());
 }
+
+/**
+ * A number with the Turkish possessive suffix, as in "1.234 sonuçtan
+ * 50'si": the suffix follows how the number is read aloud (elli → 50'si,
+ * kırk → 40'ı, üç → 3'ü). `text` is the number as shown.
+ */
+export function trPossessive(n: number, text = String(n)): string {
+  // the word the number ends in, read aloud, decides the vowel
+  const ones = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
+  const tens = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
+  let s: string;
+  if (n % 10) s = ones[n % 10];
+  else if (n % 100) s = tens[(n % 100) / 10];
+  else if (n % 1000) s = "ü"; // yüz
+  else if (n % 1e6) s = "i"; // bin
+  else if (n % 1e9) s = "u"; // milyon
+  else s = "ı"; // milyar, sıfır
+  return `${text}'${s}`;
+}

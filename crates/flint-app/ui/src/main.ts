@@ -3,7 +3,8 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { t, type Key, type Lang } from "./i18n";
 import { actionFor, cycleFocus, pageSize, typesIntoField } from "./keys";
-import { detailsHtml, esc, rowHtml, sizeText, type Details, type Hit } from "./render";
+import { detailsHtml, esc, modifiedOf, moreHtml, rowHtml, sizeText, type Details, type Hit } from "./render";
+import { formatDate } from "./format";
 import { IconLoader } from "./icons";
 import { Sequencer, move } from "./state";
 
@@ -156,10 +157,13 @@ function renderBanner(state: SourceState | undefined) {
 
 const icons = new IconLoader();
 
+/** A row's size, and the file's own date (the one the panel shows). */
 function fillRow(i: number, d: Details | null) {
   const row = document.getElementById(`opt-${i}`);
-  const cell = row?.querySelector<HTMLElement>("[data-size]");
-  if (cell && d) cell.textContent = sizeText(d, lang);
+  const h = hits[i];
+  if (!row || !d || !h) return;
+  row.querySelector<HTMLElement>("[data-size]")!.textContent = sizeText(d, lang);
+  row.querySelector<HTMLElement>("[data-date]")!.textContent = formatDate(modifiedOf(h, d), Date.now(), lang);
 }
 
 async function detailsFor(h: Hit): Promise<Details | null> {
@@ -177,6 +181,7 @@ function renderDetails() {
   const show = (d: Details | null) => {
     detailBody.innerHTML = detailsHtml(h, d, opened[sel] ?? false, lang, iconKeys[sel]);
     icons.load(detailBody, !typing());
+    fillRow(sel, d); // the row shows the same date as the panel
   };
   show(detailCache.get(h.path) ?? null);
   const want = h.path;
@@ -261,7 +266,10 @@ function renderHits(a: Answer) {
   opened = a.opened ?? [];
   iconKeys = a.iconKeys ?? [];
   input.setAttribute("aria-expanded", String(hits.length > 0));
-  list.innerHTML = hits.map((h, i) => rowHtml(h, i, false, opened[i] ?? false, lang, iconKeys[i])).join("");
+  const q = input.value;
+  list.innerHTML =
+    hits.map((h, i) => rowHtml(h, i, false, opened[i] ?? false, lang, iconKeys[i], q, detailCache.get(h.path))).join("") +
+    (a.total > hits.length ? moreHtml(hits.length, a.total, lang) : "");
   lastRender = performance.now();
   // icons seen before show at once; new ones wait for a typing pause
   icons.load(list, false);

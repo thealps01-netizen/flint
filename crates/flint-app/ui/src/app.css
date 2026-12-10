@@ -62,10 +62,20 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .t.ok .g { visibility: hidden; }
 .m { min-width: 0; }
 .n { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
-.n > span { overflow: hidden; text-overflow: ellipsis; }
-.n b, .dn b { font-weight: 700; color: var(--match); }
+/* a long name loses its middle: the head ellipsizes, the tail (with the
+   extension) always shows; pre keeps a space at the cut */
+.nm { display: flex; min-width: 0; overflow: hidden; }
+.nh { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.nt { flex: none; white-space: pre; }
+.n b, .dn b, .p b { font-weight: 700; color: var(--match); }
+.p b { font-weight: 600; }
+/* a close match (typo forgiven): underlined with dots, not bold */
+.ty { color: var(--match); text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.often { flex: none; display: flex; color: var(--match); }
 .n .i { width: 13px; height: 13px; color: var(--match); }
+.tag { flex: none; font-size: 11px; line-height: 15px; padding: 0 6px; border-radius: 5px; border: 1px dotted var(--key-edge); background: var(--key-bg); color: var(--key-text); }
 .p { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.more { padding: 12px 10px 8px; font-size: 12px; color: var(--muted); }
 .r.s .p { color: var(--sel-muted); }
 .d { min-width: 64px; text-align: right; font-size: 12px; color: var(--muted); line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .d span { display: block; }
@@ -78,7 +88,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .dh { display: flex; gap: 14px; align-items: flex-start; }
 .dh .t { width: 48px; height: 48px; }
 .dh .t .g { width: 32px; height: 32px; }
-.dn { font-size: 16px; font-weight: 600; line-height: 1.25; word-break: break-word; user-select: text; }
+.dn { font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: break-word; user-select: text; }
+.dn .ext { white-space: nowrap; }
 .dp { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.4; user-select: text; }
 /* a folder name moves to the next line whole; only one longer than the
    panel breaks inside */
