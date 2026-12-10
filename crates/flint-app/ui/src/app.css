@@ -32,6 +32,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .sb .i { width: 24px; height: 24px; }
 .sb input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font: inherit; font-size: 24px; font-weight: 300; color: var(--text); caret-color: var(--caret); letter-spacing: .2px; user-select: text; }
 .sb input::placeholder { color: var(--muted); }
+.cl { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; border-radius: 8px; font-size: 12px; color: var(--muted); }
+.cl:hover { background: var(--hover); color: var(--text-2); }
 .k { display: inline-block; min-width: 22px; padding: 2px 6px; border-radius: 5px; background: var(--key-bg); border: 1px solid var(--key-edge); border-bottom-color: var(--line-soft); font-size: 11px; line-height: 14px; text-align: center; color: var(--key-text); margin: 0 1px; white-space: nowrap; }
 .st { height: 30px; flex: none; padding: 0 22px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
 .st .ok { color: var(--match); }

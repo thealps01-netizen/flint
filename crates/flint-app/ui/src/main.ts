@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { t, type Key, type Lang } from "./i18n";
-import { actionFor } from "./keys";
+import { actionFor, cycleFocus, pageSize, typesIntoField } from "./keys";
 import { detailsHtml, esc, rowHtml, sizeText, type Details, type Hit } from "./render";
 import { IconLoader } from "./icons";
 import { Sequencer, move } from "./state";
@@ -34,7 +34,8 @@ interface StatusInfo {
 }
 
 const LIMIT = 50;
-const PAGE = 8;
+/** A result row's height (app.css .r), before the first row is drawn. */
+const ROW_PX = 47;
 let lang: Lang = "en";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const input = $<HTMLInputElement>("q");
@@ -368,9 +369,38 @@ input.addEventListener("input", () => {
   void search();
 });
 
+/** Rows visible in the list now: what Page Up/Down move by. */
+function page(): number {
+  const cs = getComputedStyle(list);
+  const inner = list.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const row = list.querySelector<HTMLElement>(".r")?.offsetHeight || ROW_PX;
+  return pageSize(inner, row);
+}
+
+/** What Tab moves through: the field and the visible, enabled buttons. */
+function focusables(): HTMLElement[] {
+  return [...win.querySelectorAll<HTMLElement>("input, button")].filter(
+    (el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0,
+  );
+}
+
 document.addEventListener("keydown", (e) => {
+  const active = document.activeElement as HTMLElement | null;
+  const inField = active === input;
+  // Tab stays in the window: after the last button comes the field again
+  if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    e.preventDefault();
+    cycleFocus(focusables(), active, e.shiftKey)?.focus();
+    return;
+  }
+  // typing while a button has focus goes on in the field
+  if (!inField && typesIntoField(e, active?.tagName === "BUTTON")) {
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+    return;
+  }
   const textSelected = input.selectionStart !== input.selectionEnd;
-  const a = actionFor(e, textSelected);
+  const a = actionFor(e, textSelected, inField);
   if (!a) return;
   e.preventDefault();
   if (e.repeat && (a === "open" || a === "reveal" || a === "copy")) return; // a held key acts once
@@ -381,9 +411,12 @@ document.addEventListener("keydown", (e) => {
     case "down":
     case "up":
     case "pageDown":
-    case "pageUp": {
-      const d = { down: 1, up: -1, pageDown: PAGE, pageUp: -PAGE }[a];
-      if (hits.length) select(move(sel, d, hits.length));
+    case "pageUp":
+    case "first":
+    case "last": {
+      const n = hits.length;
+      const d = { down: 1, up: -1, pageDown: page(), pageUp: -page(), first: -n, last: n }[a];
+      if (n) select(move(sel, d, n));
       break;
     }
     case "open":
@@ -423,6 +456,8 @@ list.addEventListener("dblclick", (e) => {
 $("act-open").addEventListener("click", () => void act("open"));
 $("act-reveal").addEventListener("click", () => void act("reveal"));
 $("act-copy").addEventListener("click", () => void copy());
+$("close").addEventListener("mousedown", (e) => e.preventDefault()); // keep the caret in the field
+$("close").addEventListener("click", () => void getCurrentWindow().hide());
 for (const b of detailsEl.querySelectorAll("button")) b.addEventListener("mousedown", (e) => e.preventDefault());
 
 // "Enable full indexing": one administrator prompt; the window hides while
