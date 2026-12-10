@@ -57,17 +57,22 @@ pub struct AppState {
     pub settings_file: Arc<std::path::PathBuf>,
     /// The show/hide hotkey that is registered now (`None`: none could be).
     pub hotkey: Arc<std::sync::Mutex<Option<hotkey::Hotkey>>>,
+    /// The settings this run started with: those that apply only at a
+    /// start are compared against them (`restart_pending`).
+    pub started: Arc<settings::Settings>,
 }
 
 impl Default for AppState {
     fn default() -> Self {
         let file = history::History::default_file().unwrap_or_else(|| "history.json".into());
         let sfile = settings::Settings::default_file().unwrap_or_else(|| "settings.json".into());
+        let loaded = settings::Settings::load(&sfile);
         AppState {
             sources: Arc::default(),
             history: Arc::new(std::sync::Mutex::new(history::History::load(&file))),
             icons: Arc::default(),
-            settings: Arc::new(std::sync::Mutex::new(settings::Settings::load(&sfile))),
+            started: Arc::new(loaded.clone()),
+            settings: Arc::new(std::sync::Mutex::new(loaded)),
             settings_file: Arc::new(sfile),
             hotkey: Arc::default(),
         }
@@ -454,6 +459,26 @@ fn clear_history(state: tauri::State<'_, AppState>) -> Result<(), String> {
     })
 }
 
+/// Whether a setting marked "Applies after Flint restarts" changed since
+/// this run started (Settings then offers "Restart now").
+#[tauri::command]
+fn restart_pending(state: tauri::State<'_, AppState>) -> bool {
+    state
+        .settings
+        .lock()
+        .map(|cur| settings::needs_restart(&state.started, &cur))
+        .unwrap_or(false)
+}
+
+/// "Restart now" (Settings): quits and starts Flint again, through the
+/// normal exit, so the in-process indexes save and the single-instance
+/// lock is released before the new process starts.
+#[tauri::command]
+fn restart_app(app: tauri::AppHandle) {
+    log::line("restart requested from Settings");
+    app.request_restart();
+}
+
 #[tauri::command]
 async fn open_settings(app: tauri::AppHandle) {
     window::open_settings(&app);
@@ -739,6 +764,8 @@ fn main() {
             get_settings,
             set_settings,
             clear_history,
+            restart_pending,
+            restart_app,
             open_settings,
             enable_full_indexing,
             disable_full_indexing,
