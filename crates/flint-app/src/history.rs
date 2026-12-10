@@ -34,6 +34,15 @@ struct Entry {
     path: String,
     /// Unix seconds, newest last.
     opens: Vec<u32>,
+    /// Opened through Flint at least once (not only taken from Windows'
+    /// recent items). Entries saved before this field existed count as
+    /// Flint's own.
+    #[serde(default = "own_by_default")]
+    own: bool,
+}
+
+fn own_by_default() -> bool {
+    true
 }
 
 #[derive(Serialize, Deserialize)]
@@ -100,10 +109,16 @@ impl History {
     }
 
     pub fn record_open(&mut self, path: &str, now: u32) {
+        self.add_open(path, now, true);
+    }
+
+    fn add_open(&mut self, path: &str, now: u32, own: bool) {
         let e = self.entries.entry(key(path)).or_insert_with(|| Entry {
             path: path.to_string(),
             opens: Vec::new(),
+            own,
         });
+        e.own |= own;
         e.path = path.to_string();
         e.opens.push(now);
         e.opens.sort_unstable();
@@ -126,7 +141,7 @@ impl History {
                 .get(&key(path))
                 .is_some_and(|e| e.opens.contains(t));
             if !known {
-                self.record_open(path, *t);
+                self.add_open(path, *t, false);
             }
             self.seeded_until = self.seeded_until.max(*t);
         }
@@ -168,6 +183,40 @@ impl History {
             x.1 /= top;
         }
         w
+    }
+
+    /// Paths for an empty search field, best first: the file opened through
+    /// Flint most recently, then Flint's other opens by weight (recent and
+    /// frequent), then, with `windows` ("Use Windows recent files"), the
+    /// items taken from Windows' recent list, newest first.
+    pub fn recent(&self, now: u32, windows: bool) -> Vec<String> {
+        let weight: HashMap<String, f32> = self
+            .boosts(now, usize::MAX)
+            .into_iter()
+            .map(|(p, w)| (key(&p), w))
+            .collect();
+        let last = |e: &Entry| e.opens.last().copied().unwrap_or(0);
+        let mut own: Vec<&Entry> = self.entries.values().filter(|e| e.own).collect();
+        own.sort_by(|a, b| {
+            let w = |e: &Entry| weight.get(&key(&e.path)).copied().unwrap_or(0.0);
+            w(b).total_cmp(&w(a))
+                .then_with(|| last(b).cmp(&last(a)))
+                .then_with(|| a.path.cmp(&b.path))
+        });
+        if let Some(i) = (0..own.len()).max_by_key(|&i| (last(own[i]), std::cmp::Reverse(i))) {
+            let newest = own.remove(i);
+            own.insert(0, newest);
+        }
+        let mut theirs: Vec<&Entry> = if windows {
+            self.entries.values().filter(|e| !e.own).collect()
+        } else {
+            Vec::new()
+        };
+        theirs.sort_by(|a, b| last(b).cmp(&last(a)).then_with(|| a.path.cmp(&b.path)));
+        own.into_iter()
+            .chain(theirs)
+            .map(|e| e.path.clone())
+            .collect()
     }
 
     /// Writes a temporary file and renames it over the old one: a failed
@@ -341,6 +390,45 @@ mod tests {
         ];
         let hits = [hit(r"c:\a.TXT"), hit(r"C:\b.txt"), hit(r"C:\c.txt")];
         assert_eq!(often(&hits, &boosts), [true, false, false]);
+    }
+
+    #[test]
+    fn recent_lists_the_last_open_first_then_frequent_then_windows() {
+        let mut h = History::load(&tmp("recent").join("h.json"));
+        for i in 0..4 {
+            h.record_open(r"C:\often.xlsx", NOW - DAY - i);
+        }
+        h.record_open(r"C:\once.txt", NOW - 2 * DAY);
+        h.record_open(r"C:\last.docx", NOW - 60);
+        h.seed(&[
+            (r"C:\win-old.pdf".to_string(), NOW - 5 * DAY),
+            (r"C:\win-new.pdf".to_string(), NOW - 30),
+        ]);
+        // opened through Flint after Windows listed it: Flint's own now
+        h.record_open(r"C:\win-old.pdf", NOW - 3 * DAY);
+        assert_eq!(
+            h.recent(NOW, true),
+            [
+                r"C:\last.docx",
+                r"C:\often.xlsx",
+                r"C:\win-old.pdf",
+                r"C:\once.txt",
+                r"C:\win-new.pdf"
+            ]
+        );
+        // "Use Windows recent files" off: only Flint's own opens
+        assert!(
+            !h.recent(NOW, false)
+                .contains(&r"C:\win-new.pdf".to_string())
+        );
+        // a history saved before the flag existed is Flint's own
+        let f = tmp("recent-old").join("h.json");
+        std::fs::write(
+            &f,
+            br#"{"version":1,"entries":[{"path":"C:\\a.txt","opens":[1]}]}"#,
+        )
+        .unwrap();
+        assert_eq!(History::load(&f).recent(NOW, false), [r"C:\a.txt"]);
     }
 
     #[test]

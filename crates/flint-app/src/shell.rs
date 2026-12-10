@@ -7,7 +7,9 @@ use std::path::Path;
 pub enum ShellError {
     /// The file is gone since it was indexed.
     Missing,
-    /// Windows refused (no app for the type, access denied, ...).
+    /// Windows refused access to it (permissions, a locked folder).
+    Denied,
+    /// Windows refused for another reason (no app for the type, ...).
     Failed(String),
 }
 
@@ -15,6 +17,7 @@ impl std::fmt::Display for ShellError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Missing => f.write_str("File no longer exists"),
+            Self::Denied => f.write_str("Access is denied"),
             Self::Failed(why) => f.write_str(why),
         }
     }
@@ -67,13 +70,24 @@ fn check(path: &str) -> Result<(), ShellError> {
     match std::fs::metadata(path) {
         Ok(_) => Ok(()),
         Err(_) if missing(path) => Err(ShellError::Missing),
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => Err(ShellError::Denied),
         Err(e) => Err(ShellError::Failed(e.to_string())),
     }
 }
 
 pub fn open(path: &str) -> Result<(), ShellError> {
     check(path)?;
-    os::open(path).map_err(ShellError::Failed)
+    os::open(path)
+}
+
+/// Opens a folder in Explorer (not recorded as an open): "Show folder"
+/// after an error, and the logs folder.
+pub fn open_folder(path: &str) -> Result<(), ShellError> {
+    check(path)?;
+    if !Path::new(path).is_dir() {
+        return Err(ShellError::Missing);
+    }
+    os::open(path)
 }
 
 /// Runs `program args` as administrator; see `os::run_elevated`.
@@ -84,7 +98,7 @@ pub fn run_elevated(program: &Path, args: &str) -> std::io::Result<u32> {
 
 pub fn reveal(path: &str) -> Result<(), ShellError> {
     check(path)?;
-    os::reveal(path).map_err(ShellError::Failed)
+    os::reveal(path)
 }
 
 #[cfg(windows)]
@@ -102,7 +116,21 @@ mod os {
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     use windows::core::{HSTRING, PCWSTR, w};
 
+    use super::ShellError;
+
     pub const DIRECTORY: u32 = FILE_ATTRIBUTE_DIRECTORY.0;
+
+    /// `E_ACCESSDENIED` (`HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED)`).
+    const ACCESS_DENIED: i32 = 0x8007_0005_u32 as i32;
+
+    /// A shell error as the launcher shows it: access denied is its own kind.
+    fn shell_error(e: windows::core::Error) -> ShellError {
+        if e.code().0 == ACCESS_DENIED {
+            ShellError::Denied
+        } else {
+            ShellError::Failed(e.message())
+        }
+    }
 
     fn unix(ft: FILETIME) -> Option<i64> {
         let t = ((ft.dwHighDateTime as u64) << 32) | ft.dwLowDateTime as u64;
@@ -153,7 +181,7 @@ mod os {
     /// Runs the file's default action, as a double click in Explorer
     /// does (no verb: the default one, else "open"), on a COM thread, which
     /// some shell handlers need.
-    pub fn open(path: &str) -> Result<(), String> {
+    pub fn open(path: &str) -> Result<(), ShellError> {
         crate::recent::os::with_com(|| {
             let file = HSTRING::from(path);
             let mut sei = SHELLEXECUTEINFOW {
@@ -167,18 +195,18 @@ mod os {
                 ..Default::default()
             };
             // SAFETY: sei is filled for ShellExecuteExW; `file` outlives the call.
-            unsafe { ShellExecuteExW(&mut sei) }.map_err(|e| e.message())
+            unsafe { ShellExecuteExW(&mut sei) }.map_err(shell_error)
         })
     }
 
-    pub fn reveal(path: &str) -> Result<(), String> {
+    pub fn reveal(path: &str) -> Result<(), ShellError> {
         crate::recent::os::with_com(|| {
             let mut pidl = std::ptr::null_mut();
             // SAFETY: pidl receives an ITEMIDLIST freed with ILFree below.
             unsafe {
                 SHParseDisplayName(&HSTRING::from(path), None, &mut pidl, 0, None)
-                    .map_err(|e| e.message())?;
-                let r = SHOpenFolderAndSelectItems(pidl, None, 0).map_err(|e| e.message());
+                    .map_err(shell_error)?;
+                let r = SHOpenFolderAndSelectItems(pidl, None, 0).map_err(shell_error);
                 ILFree(Some(pidl));
                 r
             }
@@ -302,5 +330,10 @@ mod tests {
         assert_eq!(open(&p), Err(ShellError::Missing));
         assert_eq!(reveal(&p), Err(ShellError::Missing));
         assert_eq!(ShellError::Missing.to_string(), "File no longer exists");
+        // a folder that is a file, or gone, is not opened as a folder
+        assert_eq!(open_folder(&p), Err(ShellError::Missing));
+        let f = tmp("open-folder").join("a.txt");
+        std::fs::write(&f, b"x").unwrap();
+        assert_eq!(open_folder(&f.to_string_lossy()), Err(ShellError::Missing));
     }
 }

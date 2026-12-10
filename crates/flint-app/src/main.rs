@@ -210,33 +210,110 @@ async fn status(state: tauri::State<'_, AppState>) -> Result<sources::StatusInfo
 
 /// Opens the chosen result with its default app, as the user.
 #[tauri::command]
-async fn open(state: tauri::State<'_, AppState>, path: String) -> Result<(), String> {
+async fn open(state: tauri::State<'_, AppState>, path: String) -> Result<(), commands::ActError> {
     let h = state.history.clone();
     tauri::async_runtime::spawn_blocking(move || {
         commands::act(&path, &h, shell::open, unix_now(), true)
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| commands::ActError::other(e.to_string()))?
 }
 
 /// Shows the chosen result selected in Explorer.
 #[tauri::command]
-async fn reveal(state: tauri::State<'_, AppState>, path: String) -> Result<(), String> {
+async fn reveal(state: tauri::State<'_, AppState>, path: String) -> Result<(), commands::ActError> {
     let h = state.history.clone();
     tauri::async_runtime::spawn_blocking(move || {
         commands::act(&path, &h, shell::reveal, unix_now(), false)
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| commands::ActError::other(e.to_string()))?
+}
+
+/// "Show folder" after an error: the folder in Explorer.
+#[tauri::command]
+async fn show_folder(path: String) -> Result<(), commands::ActError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        shell::open_folder(&path).map_err(|e| commands::ActError::new(&path, &e))
+    })
+    .await
+    .map_err(|e| commands::ActError::other(e.to_string()))?
+}
+
+/// "Open logs folder" (the service stopped): %LOCALAPPDATA%\Flint\logs.
+#[tauri::command]
+async fn open_logs() -> Result<(), commands::ActError> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let dir = log::dir().ok_or_else(|| commands::ActError::other("LOCALAPPDATA is not set"))?;
+        std::fs::create_dir_all(&dir).map_err(|e| commands::ActError::other(e.to_string()))?;
+        let dir = dir.to_string_lossy().into_owned();
+        shell::open_folder(&dir).map_err(|e| {
+            log::line(format!("logs folder not opened: {e}"));
+            commands::ActError::new(&dir, &e)
+        })
+    })
+    .await
+    .map_err(|e| commands::ActError::other(e.to_string()))?
 }
 
 #[tauri::command]
-fn copy_path(app: tauri::AppHandle, path: String) -> Result<(), String> {
+fn copy_path(app: tauri::AppHandle, path: String) -> Result<(), commands::ActError> {
     use tauri_plugin_clipboard_manager::ClipboardExt;
     app.clipboard().write_text(path).map_err(|e| {
         log::line(format!("clipboard: {e}"));
-        e.to_string()
+        commands::ActError::other(e.to_string())
     })
+}
+
+/// Rows shown on an empty search field, at most.
+const RECENT_ROWS: usize = 8;
+
+/// The rows for an empty search field: the same fields as a search
+/// answer, without the source (the status call reports it).
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RecentAnswer {
+    hits: Vec<sources::Hit>,
+    total: u64,
+    opened: Vec<bool>,
+    icon_keys: Vec<String>,
+}
+
+/// Recent and frequent files for an empty search field: Flint's own
+/// opens first, then Windows' recent items ("Use Windows recent files"),
+/// only those that still exist.
+#[tauri::command]
+async fn recent(state: tauri::State<'_, AppState>) -> Result<RecentAnswer, String> {
+    let (windows, excluded) = state
+        .settings
+        .lock()
+        .map(|s| {
+            (
+                s.use_windows_recent,
+                settings::exclusion_keys(&s.excluded_folders),
+            )
+        })
+        .map_err(|e| e.to_string())?;
+    let now = unix_now();
+    let (paths, boosts) = state
+        .history
+        .lock()
+        .map(|h| (h.recent(now, windows), h.boosts(now, history::MAX_BOOSTS)))
+        .map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let hits = commands::recent_hits(paths, RECENT_ROWS, &excluded);
+        RecentAnswer {
+            total: hits.len() as u64,
+            opened: history::often(&hits, &boosts),
+            icon_keys: hits
+                .iter()
+                .map(|h| icons::icon_key(&h.path, h.is_dir))
+                .collect(),
+            hits,
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// Size, date and type of a visible row, read as the user.
@@ -450,6 +527,37 @@ async fn disable_full_indexing(
     r
 }
 
+/// "Restart indexer" (the service stopped): one administrator prompt
+/// starts the service again; Sources reconnects to it by itself.
+#[tauri::command]
+async fn restart_indexer(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<commands::Enable, String> {
+    let r = tauri::async_runtime::spawn_blocking(|| {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let pf = if cfg!(debug_assertions) {
+            None
+        } else {
+            Some(flint_indexer::folders::program_files().map_err(|e| e.to_string())?)
+        };
+        let r = commands::start_service(&exe, pf.as_deref(), shell::run_elevated);
+        log::line(format!("restart indexer: {r:?}"));
+        r
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    if r == Ok(commands::Enable::Done)
+        && let Some(s) = state.sources.get()
+    {
+        s.expect_service();
+    }
+    // the prompt took the focus and hid the window: it comes back with
+    // the outcome
+    window::show(&app);
+    r
+}
+
 /// When the show/hide hotkey was last pressed (ms since 1970), for the
 /// hotkey-to-visible gate (tests/gate.mjs).
 #[tauri::command]
@@ -623,6 +731,10 @@ fn main() {
             open,
             reveal,
             copy_path,
+            show_folder,
+            open_logs,
+            recent,
+            restart_indexer,
             details,
             get_settings,
             set_settings,
