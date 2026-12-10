@@ -37,6 +37,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .k { display: inline-block; min-width: 22px; padding: 2px 6px; border-radius: 5px; background: var(--key-bg); border: 1px solid var(--key-edge); border-bottom-color: var(--line-soft); font-size: 11px; line-height: 14px; text-align: center; color: var(--key-text); margin: 0 1px; white-space: nowrap; }
 .st { height: 30px; flex: none; padding: 0 22px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
 .st .ok { color: var(--match); }
+.st.warn { background: var(--warn); color: var(--warn-text); }
+.st .er { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.st button { flex: none; padding: 1px 8px; border-radius: 6px; font-size: 12px; }
+.st.warn .sec { border-color: currentColor; color: inherit; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .bn { flex: none; display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 8px 22px; font-size: 12.5px; background: var(--banner); border-top: 1px solid var(--line-soft); color: var(--text-2); }
 .bn[hidden] { display: none; }

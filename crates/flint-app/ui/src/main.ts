@@ -6,6 +6,7 @@ import { actionFor, cycleFocus, pageSize, typesIntoField } from "./keys";
 import { detailsHtml, esc, modifiedOf, moreHtml, rowHtml, sizeText, type Details, type Hit } from "./render";
 import { formatDate } from "./format";
 import { footerHtml, footerItems, type View } from "./footer";
+import { failureFor, type Failure } from "./errors";
 import { IconLoader } from "./icons";
 import { Sequencer, move } from "./state";
 
@@ -50,6 +51,7 @@ const banner = $("banner");
 const detailsEl = $("details");
 const detailBody = $("detail-body");
 const foot = $("foot");
+const announcer = $("announce");
 
 interface Settings {
   theme: "system" | "dark" | "light";
@@ -98,6 +100,11 @@ let info: StatusInfo | null = null;
 let notice: string | null = null;
 let flash: string | null = null;
 let flashTimer = 0;
+/** An open or copy that failed: stays until the user types or moves. */
+let failure: Failure | null = null;
+/** Typing pause after which the match count is read out. */
+const ANNOUNCE_MS = 500;
+let announceTimer = 0;
 const detailCache = new Map<string, Details | null>();
 /** Typing pause after which sizes and dates are asked for. */
 const IDLE_MS = 150;
@@ -111,12 +118,25 @@ let nf1 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFrac
 
 // ---- status line and banners -------------------------------------------
 
+/** Reads `text` to screen readers after `delay` ms (a newer one replaces it). */
+function announce(text: string, delay = 0) {
+  clearTimeout(announceTimer);
+  announceTimer = window.setTimeout(() => (announcer.textContent = text), delay);
+}
+
+const countText = (a: Answer) => (a.total === 1 ? t(lang, "oneMatch") : t(lang, "matches", nf.format(a.total)));
+
 function renderStatus() {
+  statusEl.classList.toggle("warn", !!failure);
+  if (failure) return; // drawn once by showFailure; refreshes leave it
   if (flash) return void (statusEl.innerHTML = `<span class="ok">${esc(flash)}</span>`);
   const parts: string[] = notice ? [notice] : [];
   if (input.value && last) {
-    parts.push(last.total === 1 ? t(lang, "oneMatch") : t(lang, "matches", nf.format(last.total)));
-    parts.push(t(lang, "ms", nf1.format(last.elapsedUs / 1000)));
+    parts.push(countText(last));
+    // the time is for sighted users; screen readers hear the count only
+    statusEl.innerHTML =
+      esc(parts.join(" · ")) + `<span aria-hidden="true"> · ${esc(t(lang, "ms", nf1.format(last.elapsedUs / 1000)))}</span>`;
+    return;
   } else if (info) {
     if (view === "results" && !input.value) parts.push(t(lang, "recentFiles"));
     parts.push(t(lang, "indexed", nf.format(info.entries)));
@@ -131,6 +151,7 @@ function renderStatus() {
 function showFlash(text: string, ms = 1600) {
   flash = text;
   renderStatus();
+  announce(text);
   clearTimeout(flashTimer);
   flashTimer = window.setTimeout(() => {
     flash = null;
@@ -140,6 +161,23 @@ function showFlash(text: string, ms = 1600) {
 
 function renderFooter() {
   foot.innerHTML = footerHtml(footerItems(view, lang, suggestion));
+}
+
+/** A failed open or copy, in the warning style, with what can be done. */
+function showFailure(f: Failure) {
+  failure = f;
+  statusEl.classList.add("warn");
+  statusEl.innerHTML =
+    `<span class="er" title="${esc(f.text)}">${esc(f.text)}</span>` +
+    (f.folder ? `<button type="button" class="sec" data-fail="folder">${esc(t(lang, "showFolder"))}</button>` : "") +
+    `<button type="button" class="sec" data-fail="again">${esc(t(lang, "searchAgain"))}</button>`;
+  announce(f.text);
+}
+
+function clearFailure() {
+  if (!failure) return;
+  failure = null;
+  renderStatus();
 }
 
 const glyph = (id: string, cls = "i") => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -366,6 +404,7 @@ async function runSearch() {
   if (!q.trim()) {
     seq.clear();
     last = null;
+    clearTimeout(announceTimer);
     renderEmpty();
     renderStatus();
     void loadRecent();
@@ -376,7 +415,7 @@ async function runSearch() {
     a = await invoke<Answer | null>("search", { seq: n, text: q, limit: LIMIT });
   } catch {
     a = null; // still starting: the next keystroke or status tick retries
-    if (seq.accept(n)) {
+    if (seq.accept(n) && !failure) {
       statusEl.textContent = t(lang, "starting");
     }
     return;
@@ -389,6 +428,7 @@ async function runSearch() {
   if (a.hits.length) renderHits(a);
   else renderNoResults(q);
   renderStatus();
+  announce(a.hits.length ? countText(a) : t(lang, "noResults", q), ANNOUNCE_MS);
   markPaint(answered, a.elapsedUs / 1000);
 }
 
@@ -426,7 +466,7 @@ async function act(cmd: "open" | "reveal") {
       await invoke(cmd, { path: h.path });
       void getCurrentWindow().hide();
     } catch (e) {
-      statusEl.textContent = String(e);
+      showFailure(failureFor(e, h.name, lang));
       detailCache.delete(h.path);
     }
   } finally {
@@ -449,12 +489,13 @@ async function copy() {
     await invoke("copy_path", { path: h.path });
     showFlash(t(lang, "copied"));
   } catch (e) {
-    statusEl.textContent = String(e);
+    showFailure(failureFor(e, h.name, lang, true));
   }
 }
 
 input.addEventListener("input", () => {
   if (gate()) typedAt = performance.now();
+  clearFailure();
   void search();
 });
 
@@ -505,6 +546,7 @@ document.addEventListener("keydown", (e) => {
     case "last": {
       const n = hits.length;
       const d = { down: 1, up: -1, pageDown: page(), pageUp: -page(), first: -n, last: n }[a];
+      clearFailure();
       if (n) select(move(sel, d, n));
       break;
     }
@@ -535,7 +577,10 @@ list.addEventListener("click", (e) => {
   const tryBtn = target.closest<HTMLElement>("[data-try]");
   if (tryBtn) return trySuggestion(tryBtn.dataset.try!);
   const row = target.closest<HTMLElement>(".r");
-  if (row) select(Number(row.dataset.i), false);
+  if (row) {
+    clearFailure();
+    select(Number(row.dataset.i), false);
+  }
 });
 list.addEventListener("dblclick", (e) => {
   if ((e.target as HTMLElement).closest(".r")) void act("open");
@@ -583,6 +628,25 @@ document.addEventListener("click", (e) => {
   }
 });
 banner.addEventListener("mousedown", (e) => e.preventDefault()); // keep the caret in the field
+statusEl.addEventListener("mousedown", (e) => e.preventDefault());
+statusEl.addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-fail]");
+  if (!b || !failure) return;
+  if (b.dataset.fail === "folder" && failure.folder) {
+    const folder = failure.folder;
+    void invoke("show_folder", { path: folder }).then(
+      () => getCurrentWindow().hide(),
+      (err) => showFailure(failureFor(err, folder.slice(folder.lastIndexOf("\\") + 1) || folder, lang)),
+    );
+  } else {
+    // the file may be back, or the index caught up: ask again
+    clearFailure();
+    detailCache.clear();
+    input.focus();
+    if (input.value.trim()) void search();
+    else void loadRecent();
+  }
+});
 
 // ---- gate timing (tests/gate.mjs sets window.__flintGate) -------------
 

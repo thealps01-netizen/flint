@@ -25,7 +25,9 @@
           aria-autocomplete="list" aria-expanded="false" aria-controls="list" />
         <button class="cl" id="close" type="button"><span data-t="close"></span><span class="k">Esc</span></button>
       </div>
-      <div class="st" id="status" aria-live="polite"></div>
+      <div class="st" id="status"></div>
+      <!-- read to screen readers: the match count once typing pauses, errors at once -->
+      <div class="sr" id="announce" aria-live="polite" aria-atomic="true"></div>
       <div class="bn" id="banner" hidden></div>
       <div class="bd">
         <div class="ls" id="list" role="listbox"></div>
