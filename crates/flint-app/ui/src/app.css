@@ -105,7 +105,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* a folder name moves to the next line whole; only one longer than the
    panel breaks inside */
 .dp .ps { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
-dl { display: grid; grid-template-columns: 96px 1fr; row-gap: 9px; margin: 22px 0 0; font-size: 13px; padding-top: 18px; border-top: 1px solid var(--line-soft); }
+/* the label column fits the longest label (Turkish "Değiştirme tarihi") */
+dl { display: grid; grid-template-columns: minmax(96px, max-content) 1fr; column-gap: 14px; row-gap: 9px; margin: 22px 0 0; font-size: 13px; padding-top: 18px; border-top: 1px solid var(--line-soft); }
 dl:empty { display: none; }
 dt { color: var(--muted); }
 dd { margin: 0; color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -138,6 +139,10 @@ dd { margin: 0; color: var(--text-2); font-variant-numeric: tabular-nums; }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @media (prefers-reduced-motion: reduce) { .drives .bar i { animation: none; width: 100%; opacity: .5; } }
 .hint { padding: 26px; color: var(--muted); font-size: 13px; }
+/* "?" in the empty field: the keyboard shortcuts */
+.sc { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 7px; font-size: 13px; color: var(--text-2); }
+.sc li { display: grid; grid-template-columns: 170px 1fr; gap: 14px; align-items: center; }
+.sc .ks { display: flex; flex-wrap: wrap; gap: 4px; }
 
 .ft { height: 44px; flex: none; border-top: 1px solid var(--line); background: var(--foot); display: flex; align-items: center; gap: 20px; padding: 0 22px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; }
 .ft > span { display: flex; align-items: center; min-width: 0; }

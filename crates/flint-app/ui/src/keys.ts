@@ -84,3 +84,9 @@ export function typesIntoField(e: Key, onButton: boolean): boolean {
   if ([...e.key].length !== 1) return false;
   return !(onButton && e.key === " ");
 }
+
+/** "?" typed into the empty search field shows the keyboard shortcuts
+ *  (no Windows file name can contain "?", so it never hides a search). */
+export function isHelpQuery(q: string): boolean {
+  return q.trim() === "?";
+}

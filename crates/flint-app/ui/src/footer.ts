@@ -2,7 +2,7 @@ import { t, type Lang } from "./i18n";
 import { esc } from "./render";
 
 /** What the list area shows. */
-export type View = "results" | "hint" | "welcome" | "noresults";
+export type View = "results" | "hint" | "welcome" | "noresults" | "help";
 
 export interface FooterItem {
   keys: string;

@@ -2,12 +2,15 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { t, type Key, type Lang } from "./i18n";
-import { actionFor, cycleFocus, pageSize, typesIntoField } from "./keys";
+import { actionFor, cycleFocus, isHelpQuery, pageSize, typesIntoField } from "./keys";
 import { detailsHtml, esc, modifiedOf, moreHtml, rowHtml, sizeText, type Details, type Hit } from "./render";
 import { formatDate } from "./format";
 import { footerHtml, footerItems, type View } from "./footer";
 import { failureFor, type Failure } from "./errors";
 import { IconLoader } from "./icons";
+import { hotkeyLabel } from "./hotkey";
+import { shortcutsHtml } from "./shortcuts";
+import { UAC_SVG } from "./uac";
 import { Sequencer, move } from "./state";
 
 type SourceState =
@@ -182,7 +185,7 @@ function clearFailure() {
 
 const glyph = (id: string, cls = "i") => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
 /** Windows' administrator shield, on buttons that bring up its prompt. */
-const UAC = glyph("i-uac", "uac");
+const UAC = UAC_SVG;
 /** "Not now" on the Basic mode banner: afterwards only no results mention it. */
 const BASIC_LATER = "flint.basicDismissed";
 
@@ -304,12 +307,12 @@ function renderEmpty() {
           `<li class="${v.state === "scanning" ? "" : "done"}"><span>${esc(v.drive)}</span><span class="bar"><i></i></span><span>${esc(
             v.state === "scanning"
               ? `${t(lang, "scanning")} · ${t(lang, "foundSoFar", nf.format(v.entries))}`
-              : `${v.state === "basic" ? t(lang, "basicState") : t(lang, "live")} · ${nf.format(v.entries)}`,
+              : `${v.state === "basic" ? t(lang, "basicState") : t(lang, "live")} · ${t(lang, "filesFolders", nf.format(v.entries))}`,
           )}</span></li>`,
       )
       .join("");
     list.innerHTML = `<div class="msgs"><h2>${esc(t(lang, "welcome"))}</h2><p>${esc(
-      t(lang, "welcomeHotkey", hotkeyName),
+      t(lang, "welcomeHotkey", hotkeyLabel(hotkeyName, lang)),
     )}</p>${scanning.length ? `<p>${esc(t(lang, "welcomeIndexing"))}</p>` : ""}<ul class="drives">${drives}</ul></div>`;
     if (!scanning.length && info && document.hasFocus()) localStorage.setItem("flint.welcomed", "1");
     view = "welcome";
@@ -318,6 +321,21 @@ function renderEmpty() {
     view = "hint";
   }
   renderFooter();
+}
+
+/** "?" in the empty field: the keyboard shortcuts, in place of results. */
+function renderHelp() {
+  hits = [];
+  sel = -1;
+  suggestion = null;
+  view = "help";
+  input.setAttribute("aria-expanded", "false");
+  input.removeAttribute("aria-activedescendant");
+  detailsEl.hidden = true;
+  list.classList.add("full");
+  list.innerHTML = `<div class="msgs help"><h2>${esc(t(lang, "shortcutsTitle"))}</h2>${shortcutsHtml(hotkeyName, lang)}</div>`;
+  renderFooter();
+  announce(t(lang, "shortcutsTitle"), ANNOUNCE_MS);
 }
 
 /** A shorter query to offer when nothing matched: the last word dropped. */
@@ -408,6 +426,13 @@ async function runSearch() {
     renderEmpty();
     renderStatus();
     void loadRecent();
+    return;
+  }
+  if (isHelpQuery(q)) {
+    seq.clear();
+    last = null;
+    renderHelp();
+    renderStatus();
     return;
   }
   let a: Answer | null;
