@@ -24,6 +24,8 @@ interface Answer {
   opened: boolean[];
   iconKeys: string[];
 }
+/** `recent`: the rows for an empty field, in a search answer's shape. */
+type Rows = Pick<Answer, "hits" | "total" | "opened" | "iconKeys">;
 interface Volume {
   drive: string;
   state: string;
@@ -73,6 +75,7 @@ function applySettings(s: Settings) {
   if (input.value) void search();
   else {
     renderBanner(info?.state);
+    if (view === "results") hits = []; // the recent rows again, in the new language
     renderEmpty();
     renderStatus();
   }
@@ -89,6 +92,8 @@ let sel = -1;
 let view: View = "hint";
 let suggestion: string | null = null;
 let last: Answer | null = null;
+/** Recent and frequent files for an empty field (`recent`). */
+let recentRows: Rows | null = null;
 let info: StatusInfo | null = null;
 let notice: string | null = null;
 let flash: string | null = null;
@@ -113,6 +118,7 @@ function renderStatus() {
     parts.push(last.total === 1 ? t(lang, "oneMatch") : t(lang, "matches", nf.format(last.total)));
     parts.push(t(lang, "ms", nf1.format(last.elapsedUs / 1000)));
   } else if (info) {
+    if (view === "results" && !input.value) parts.push(t(lang, "recentFiles"));
     parts.push(t(lang, "indexed", nf.format(info.entries)));
     const scanning = info.volumes.filter((v) => v.state === "scanning").map((v) => v.drive);
     if (scanning.length) parts.push(`${scanning.join(" ")} ${t(lang, "scanning")}`);
@@ -237,6 +243,13 @@ function select(i: number, scroll = true) {
 }
 
 function renderEmpty() {
+  const welcomed = localStorage.getItem("flint.welcomed") === "1";
+  // after the first run: the files opened last and most, the newest
+  // selected, so the hotkey and Enter reopen it
+  if (welcomed && recentRows?.hits.length) {
+    if (hits !== recentRows.hits) renderHits(recentRows);
+    return;
+  }
   hits = [];
   sel = -1;
   suggestion = null;
@@ -244,7 +257,6 @@ function renderEmpty() {
   input.removeAttribute("aria-activedescendant");
   detailsEl.hidden = true;
   list.classList.add("full");
-  const welcomed = localStorage.getItem("flint.welcomed") === "1";
   const scanning = info?.volumes.filter((v) => v.state === "scanning") ?? [];
   // the first-run panel: later starts show progress in the status line only
   if (!welcomed) {
@@ -307,7 +319,7 @@ function trySuggestion(s: string) {
   void search();
 }
 
-function renderHits(a: Answer) {
+function renderHits(a: Rows) {
   const keep = hits[sel]?.path;
   hits = a.hits;
   opened = a.opened ?? [];
@@ -356,6 +368,7 @@ async function runSearch() {
     last = null;
     renderEmpty();
     renderStatus();
+    void loadRecent();
     return;
   }
   let a: Answer | null;
@@ -377,6 +390,16 @@ async function runSearch() {
   else renderNoResults(q);
   renderStatus();
   markPaint(answered, a.elapsedUs / 1000);
+}
+
+/** Asks for the empty field's rows; shown unless the user typed meanwhile. */
+async function loadRecent() {
+  const n = seq.next();
+  const r = await invoke<Rows>("recent").catch(() => null);
+  if (input.value.trim() || !seq.accept(n)) return;
+  recentRows = r;
+  renderEmpty();
+  renderStatus();
 }
 
 async function refreshStatus() {
@@ -599,6 +622,7 @@ listen<boolean>("flint://shown", (e) => {
   detailCache.clear(); // sizes and dates may have changed while hidden
   void refreshStatus();
   if (input.value) void search();
+  else void loadRecent();
   clearInterval(ticker);
   // while visible, the indexing progress and source state stay current
   ticker = window.setInterval(() => {
@@ -621,3 +645,4 @@ listen<Settings>("flint://settings", (e) => applySettings(e.payload));
 renderEmpty();
 void invoke<Settings>("get_settings").then(applySettings);
 void refreshStatus();
+void loadRecent();
