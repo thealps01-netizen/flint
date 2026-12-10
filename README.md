@@ -79,11 +79,20 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 |---|---|
 | Alt+Space | Show or hide Flint (change it in Settings) |
 | ↑ ↓, Page Up/Down | Move through the results |
-| Enter | Open |
+| Ctrl+Home, Ctrl+End | Jump to the first or last result |
+| Enter | Open (with no results: run the shorter search Flint offers) |
 | Ctrl+Enter | Show in folder |
 | Ctrl+C | Copy the path |
+| Tab | Move between the search field and the buttons |
 | Ctrl+, | Settings |
 | Esc | Hide |
+
+Enter, Ctrl+Enter and Ctrl+C act on the selected file while the search
+field has focus; on a focused button, Enter and Space press that button.
+
+With the search field empty, Flint lists the files you opened last and
+most often, the newest selected: press the hotkey, then Enter, to open
+the last file again.
 
 Separate words narrow the search, and each word may match a folder in the
 path: `finans butce` finds `…\Finans\…\Bütçe_2026.xlsx`.

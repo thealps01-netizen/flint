@@ -5,6 +5,38 @@ All notable changes to Flint are listed here. Versions follow
 
 ## Unreleased
 
+- The launcher window is easier to use from the keyboard and says more
+  clearly what is going on:
+  - Enter on a focused button presses that button. Before, Tab to
+    **Copy path** followed by Enter opened the file instead.
+  - Tab stays inside the window, and typing while a button has focus
+    goes into the search field. Page Up/Down move by the rows you can
+    see; Ctrl+Home and Ctrl+End jump to the first and last result.
+  - With the search field empty, Flint lists the files you opened last
+    and most often; the hotkey followed by Enter opens the last one.
+  - A match Flint found despite a typo is underlined with dots and
+    tagged **Close match**. A file found through its folder name shows
+    that folder highlighted.
+  - Long names keep their extension (the middle is shortened instead),
+    and long folders show the drive and the last two folders.
+  - A list cut at 50 results says how many matched in total.
+  - When a file cannot be opened, Flint says why in plain words and
+    offers **Show folder** and **Search again**.
+  - When the background indexer stops, the banner offers **Restart
+    indexer** and **Open logs folder** instead of pointing to Windows
+    Services. Buttons that bring up Windows' administrator prompt show
+    its shield and say so beforehand. The Basic mode banner can be
+    dismissed with **Not now**.
+  - The footer shows only the keys that do something on the current
+    screen, including Ctrl+, for Settings. The **Esc** chip in the
+    search bar is now a **Close** button.
+  - On no results, Enter runs the shorter search Flint suggests. In
+    Basic mode that screen says only your own folders were searched.
+  - The first-run drive list counts files as they are found.
+  - Screen readers hear the match count once typing pauses, not on
+    every keystroke. White labels on violet buttons have more contrast,
+    and a focused violet button gets a visible ring.
+
 - New app icon: a rising spark with an F cut out of it. In the
   notification area it is drawn without the square background, so it
   stays readable at 16 pixels.
