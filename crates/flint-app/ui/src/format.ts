@@ -27,20 +27,24 @@ export function formatItems(n: number, lang: Lang): string {
 
 const cap = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
 
-/** "Just now", "2 hours ago", "Yesterday", "3 days ago", "Oct 14", "2024". */
+/** In sentence case: "Just now", "2 hours ago", "Yesterday", "3 days ago",
+ *  "Oct 14", "2024". */
 export function formatDate(unixSecs: number, nowMs: number, lang: Lang): string {
   if (!unixSecs) return "";
   const then = new Date(unixSecs * 1000);
   const now = new Date(nowMs);
   const secs = Math.max(0, Math.floor(nowMs / 1000) - unixSecs);
-  const rtf = new Intl.RelativeTimeFormat(loc(lang), { numeric: "auto" });
+  // "auto" only for yesterday ("Yesterday", "Dün"): for two days it would
+  // say "evvelsi gün" in Turkish, where "2 gün önce" is the plain form
+  const rtf = new Intl.RelativeTimeFormat(loc(lang), { numeric: "always" });
+  const named = new Intl.RelativeTimeFormat(loc(lang), { numeric: "auto" });
   if (secs < 60) return t(lang, "justNow");
-  if (secs < 3600) return rtf.format(-Math.floor(secs / 60), "minute");
+  if (secs < 3600) return cap(rtf.format(-Math.floor(secs / 60), "minute"));
   const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
   const days = day(now) - day(then);
-  if (days <= 0) return rtf.format(-Math.floor(secs / 3600), "hour");
-  if (days === 1) return cap(rtf.format(-1, "day"));
-  if (days < 7) return rtf.format(-days, "day");
+  if (days <= 0) return cap(rtf.format(-Math.floor(secs / 3600), "hour"));
+  if (days === 1) return cap(named.format(-1, "day"));
+  if (days < 7) return cap(rtf.format(-days, "day"));
   if (then.getFullYear() === now.getFullYear()) {
     return new Intl.DateTimeFormat(loc(lang), { month: "short", day: "numeric" }).format(then).replace(".", "");
   }
