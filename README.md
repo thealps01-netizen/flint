@@ -47,6 +47,32 @@ Uninstall from **Settings → Apps**. The service and its index are
 removed; tick "Delete the application data" to also remove your Flint
 settings and history.
 
+### Check the download
+
+From 0.1.10 on, each release lists the SHA-256 checksum of every file in
+`SHA256SUMS.txt`. To check the installer, run this in PowerShell in the
+folder you downloaded it to, and compare the result with the installer's
+line in `SHA256SUMS.txt`:
+
+```powershell
+(Get-FileHash .\Flint_<version>_x64-setup.exe -Algorithm SHA256).Hash.ToLower()
+```
+
+With the [GitHub CLI](https://cli.github.com/) you can also check that the
+installer was built by this repository's release workflow, not uploaded
+by hand. Sign in once with `gh auth login` (a free GitHub account is
+enough), then run:
+
+```powershell
+gh attestation verify .\Flint_<version>_x64-setup.exe -R thealps01-netizen/flint
+```
+
+The release also carries a CycloneDX SBOM for each shipped part
+(`flint-app.cdx.json`, `flint-indexer.cdx.json`, `flint-ui.cdx.json`): the
+third-party components inside, with their versions.
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
+
 ## Use
 
 | Key | Does |

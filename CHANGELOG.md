@@ -8,6 +8,15 @@ All notable changes to Flint are listed here. Versions follow
 - New app icon: a rising spark with an F cut out of it. In the
   notification area it is drawn without the square background, so it
   stays readable at 16 pixels.
+- Releases can be checked: each one carries `SHA256SUMS.txt`, a build
+  provenance attestation for the installer (`gh attestation verify`) and
+  a CycloneDX SBOM of each shipped part. "Check the download" in the
+  README shows how.
+- A release stops when a dependency has a known vulnerability (RustSec
+  advisories for the Rust code, `npm audit` for the UI's shipped
+  packages); every pull request runs the same check.
+- The release and CI workflows pin every action to a commit.
+- SECURITY.md says how to report a security problem privately.
 
 ## 0.1.9 — 2026-12-10
 
