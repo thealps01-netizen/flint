@@ -11,7 +11,7 @@ import { IconLoader } from "./icons";
 import { hotkeyLabel } from "./hotkey";
 import { shortcutsHtml } from "./shortcuts";
 import { UAC_SVG } from "./uac";
-import { Sequencer, move } from "./state";
+import { EmptyView, Sequencer, move } from "./state";
 
 type SourceState =
   | { kind: "service" }
@@ -89,6 +89,7 @@ function applySettings(s: Settings) {
 // innerHTML below only ever receives markup built here, with every file
 // name, path and message passed through esc() (render.test.ts checks it).
 const seq = new Sequencer(Date.now());
+const emptyView = new EmptyView();
 let hits: Hit[] = [];
 let opened: boolean[] = [];
 let iconKeys: string[] = [];
@@ -284,13 +285,17 @@ function select(i: number, scroll = true) {
 }
 
 function renderEmpty() {
-  const welcomed = localStorage.getItem("flint.welcomed") === "1";
+  const shows = emptyView.pick(localStorage.getItem("flint.welcomed") === "1", !!recentRows?.hits.length);
   // after the first run: the files opened last and most, the newest
   // selected, so the hotkey and Enter reopen it
-  if (welcomed && recentRows?.hits.length) {
-    if (hits !== recentRows.hits) renderHits(recentRows);
+  if (shows === "recent" && recentRows) {
+    if (hits !== recentRows.hits) {
+      renderHits(recentRows);
+      announce(t(lang, "recentFiles"), ANNOUNCE_MS);
+    }
     return;
   }
+  announcer.textContent = "";
   hits = [];
   sel = -1;
   suggestion = null;
@@ -300,7 +305,7 @@ function renderEmpty() {
   list.classList.add("full");
   const scanning = info?.volumes.filter((v) => v.state === "scanning") ?? [];
   // the first-run panel: later starts show progress in the status line only
-  if (!welcomed) {
+  if (shows === "welcome") {
     const drives = (info?.volumes ?? [])
       .map(
         (v) =>
@@ -700,6 +705,7 @@ function markPaint(answered: number, engineMs: number) {
 
 let ticker = 0;
 listen<boolean>("flint://shown", (e) => {
+  emptyView.shown();
   win.classList.toggle("opaque", !e.payload);
   win.classList.remove("enter");
   void win.offsetWidth; // restart the entrance animation

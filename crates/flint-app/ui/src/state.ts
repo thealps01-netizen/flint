@@ -29,6 +29,28 @@ export class Sequencer {
   }
 }
 
+/**
+ * What the empty field shows. The welcome stays for the whole opening it
+ * appeared in: it marks itself seen at once, and the recent files that
+ * arrive a moment later must not replace it while it is on screen.
+ */
+export class EmptyView {
+  private welcomeOpen = false;
+
+  /** The window was shown: a new opening starts. */
+  shown() {
+    this.welcomeOpen = false;
+  }
+
+  pick(welcomed: boolean, hasRecent: boolean): "welcome" | "recent" | "hint" {
+    if (this.welcomeOpen || !welcomed) {
+      this.welcomeOpen = true;
+      return "welcome";
+    }
+    return hasRecent ? "recent" : "hint";
+  }
+}
+
 /** Moves the selection by `delta` rows, stopping at the ends; -1 when empty. */
 export function move(sel: number, delta: number, count: number): number {
   if (count <= 0) return -1;
