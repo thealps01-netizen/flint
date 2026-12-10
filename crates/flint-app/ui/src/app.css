@@ -9,9 +9,11 @@ body {
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
-::selection { background: var(--accent); color: #fff; }
+::selection { background: var(--accent-strong); color: #fff; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; text-align: left; }
 :focus-visible { outline: 2px solid var(--caret); outline-offset: 1px; }
+/* a violet ring vanishes next to a violet button */
+.pr:focus-visible { outline-color: var(--text); }
 
 .win {
   position: absolute; inset: 0;
@@ -42,7 +44,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .bn .msg { flex: 1; min-width: 0; }
 .bn .sub { display: block; color: var(--muted); margin-top: 2px; }
 .bn.warn .sub { color: inherit; opacity: .85; }
-.bn button { flex: none; padding: 5px 10px; border-radius: 7px; background: var(--accent); color: #fff; font-size: 12px; }
+.bn button { flex: none; padding: 5px 10px; border-radius: 7px; background: var(--accent-strong); color: #fff; font-size: 12px; }
 .bn button:hover { filter: brightness(1.08); }
 
 .bd { flex: 1; display: flex; min-height: 0; border-top: 1px solid var(--line-soft); }
@@ -87,9 +89,9 @@ dd { margin: 0; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .a { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: 9px; color: var(--text-2); font-size: 13px; width: 100%; }
 .a .i { width: 18px; height: 18px; color: var(--icon); }
 .a .k { margin-left: auto; }
-.a.pr { background: var(--accent); color: #fff; }
+.a.pr { background: var(--accent-strong); color: #fff; }
 .a.pr .i { color: #fff; }
-.a.pr .k { background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .25); color: #fff; }
+.a.pr .k { background: rgba(0, 0, 0, .2); border-color: rgba(255, 255, 255, .3); color: #fff; }
 .a:not(.pr):hover { background: var(--hover); }
 .a.pr:hover { filter: brightness(1.08); }
 

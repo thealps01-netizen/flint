@@ -31,14 +31,16 @@ h2 { margin: 26px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted);
 
 .sw { width: 40px; height: 22px; border-radius: 11px; background: var(--key-bg); border: 1px solid var(--key-edge); position: relative; flex: none; transition: background 120ms ease-out; }
 .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform 120ms ease-out, background 120ms ease-out; }
-.sw[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+.sw[aria-checked="true"] { background: var(--accent-strong); border-color: var(--accent-strong); }
 .sw[aria-checked="true"]::after { transform: translateX(18px); background: #fff; }
 @media (prefers-reduced-motion: reduce) { .sw, .sw::after { transition: none; } }
 
 .seg { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--key-bg); border: 1px solid var(--line); flex: none; }
 .seg button { padding: 5px 12px; border-radius: 7px; font-size: 13px; color: var(--muted); }
-.seg button[aria-checked="true"] { background: var(--accent); color: #fff; }
+.seg button[aria-checked="true"] { background: var(--accent-strong); color: #fff; }
 .seg button:not([aria-checked="true"]):hover { color: var(--text); }
+/* a violet ring vanishes next to a violet fill */
+.seg button[aria-checked="true"]:focus-visible, .sw[aria-checked="true"]:focus-visible { outline-color: var(--text); }
 
 .fl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .fl li { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 10px; border-radius: 8px; background: var(--key-bg); font-size: 13px; }
