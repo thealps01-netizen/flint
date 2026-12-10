@@ -1,0 +1,14 @@
+<!-- Flint app icon, master drawing: used at 24 px and up. flint-icon-small.svg is the
+     16 and 20 px drawing (notification area). Every PNG here and icon.ico are renders
+     of these two files; change the drawing here, then render again. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024"><defs>
+       <linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#241E36"/><stop offset="1" stop-color="#100E17"/></linearGradient>
+       <linearGradient id="s" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0" stop-color="#FFE7A0"/><stop offset=".38" stop-color="#FF9A3D"/><stop offset=".72" stop-color="#E5527A"/><stop offset="1" stop-color="#7C5CFF"/></linearGradient>
+       <radialGradient id="g" cx=".5" cy=".62" r=".5"><stop offset="0" stop-color="#FF8A3D" stop-opacity=".28"/><stop offset="1" stop-color="#FF8A3D" stop-opacity="0"/></radialGradient>
+     </defs>
+     <rect x="16" y="16" width="224" height="224" rx="56" fill="url(#t)"/>
+     <rect x="17" y="17" width="222" height="222" rx="55" fill="none" stroke="#fff" stroke-opacity=".10" stroke-width="2"/>
+     <circle cx="128" cy="150" r="96" fill="url(#g)"/>
+     <path d="M130 30C150 70 204 106 204 156A76 76 0 0 1 52 156C52 122 78 100 92 76C97 100 106 110 115 114C112 84 117 56 130 30Z" fill="url(#s)"/>
+     <path d="M100 116H162L155 137H123V154H149L143 172H123V206H100Z" fill="#120F19"/></svg>
