@@ -1,9 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { hotkeyName } from "./hotkey";
+import { hotkeyLabel, hotkeyName } from "./hotkey";
 import { t, type Key, type Lang } from "./i18n";
 import { esc } from "./render";
+import { shortcutsHtml } from "./shortcuts";
+import { UAC_SVG } from "./uac";
 
 interface Settings {
   hotkey: string;
@@ -54,6 +56,16 @@ let note = "";
  *  (a removed folder's button). */
 let focusNext: string[] = [];
 let upd: UpdateState | null = null;
+/** A setting that applies at the next start changed (app's answer). */
+let restartPending = false;
+/** The outcome of "Show welcome again". */
+let welcomeNote = "";
+/** "Clear history" pressed once: Clear and Cancel show for CONFIRM_MS. */
+let clearArmed = false;
+let clearTimer = 0;
+const CONFIRM_MS = 5000;
+/** The launcher shows its first-run screen while this is unset. */
+const WELCOMED = "flint.welcomed";
 /** The outcome of "Check now" / "Install", shown in the Updates card. */
 let updNote = "";
 let updBusy = false;
@@ -64,9 +76,15 @@ const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h1
 
 const err = (field: string) => (errors[field] ? `<p class="err" role="alert">${esc(errors[field])}</p>` : "");
 
-function sw(id: string, on: boolean, label: Key) {
-  return `<button class="sw" id="${id}" role="switch" aria-checked="${on}" aria-label="${esc(L(label))}"></button>`;
+/** A switch; `help`: the id of the line that explains it. */
+function sw(id: string, on: boolean, label: Key, help?: string) {
+  const desc = help ? ` aria-describedby="${help}"` : "";
+  return `<button class="sw" id="${id}" role="switch" aria-checked="${on}" aria-label="${esc(L(label))}"${desc}></button>`;
 }
+
+/** A row's label and the help line under it (`id` for aria-describedby). */
+const label = (title: Key, help?: Key, id?: string, extra = "") =>
+  `<div class="lb"><b>${esc(L(title))}</b>${help ? `<small${id ? ` id="${id}"` : ""}>${esc(L(help))}</small>` : ""}${extra}</div>`;
 
 function seg<T extends string>(id: string, label: Key, value: T, options: [T, string][]) {
   return (
@@ -78,17 +96,21 @@ function seg<T extends string>(id: string, label: Key, value: T, options: [T, st
   );
 }
 
-function folders(id: string, list: string[]) {
+const ADD: Record<FolderList, Key> = { extraFolders: "addExtra", excludedFolders: "addExcluded", aiHiddenFolders: "addAiHidden" };
+
+/** A folder list with its own "Add … folder" button, described by the
+ *  row's help line `help`. */
+function folders(id: FolderList, list: string[], help: string) {
   const items = list.length
     ? list.map((f, i) => `<li><span title="${esc(f)}">${esc(f)}</span><button class="x" id="rm-${id}-${i}" data-rm="${id}:${i}" aria-label="${esc(L("remove", f))}">${X}</button></li>`).join("")
     : `<li class="none">${esc(L("none"))}</li>`;
-  return `<ul class="fl">${items}</ul><button class="btn" id="add-${id}" data-add="${id}">${PLUS}${esc(L("addFolder"))}</button>`;
+  return `<ul class="fl">${items}</ul><button class="btn" id="add-${id}" data-add="${id}" aria-describedby="${help}">${PLUS}${esc(L(ADD[id]))}</button>`;
 }
 
 function driveState(v: Volume) {
   const k: Key = v.state === "live" ? "driveLive" : v.state === "basic" ? "driveBasic" : "driveScanning";
   const nf = new Intl.NumberFormat(s?.language === "tr" ? "tr-TR" : "en-US");
-  return `<div class="dv"><b>${esc(v.drive)}</b><span class="st ${v.state === "live" ? "live" : ""}">${esc(L(k))}</span><span class="n">${esc(L("driveEntries", nf.format(v.entries)))}</span></div>`;
+  return `<div class="dv"><b>${esc(v.drive)}</b><span class="st ${v.state === "live" ? "live" : ""}">${esc(L(k))}</span><span class="n">${esc(L("filesFolders", nf.format(v.entries)))}</span></div>`;
 }
 
 interface Status {
@@ -96,14 +118,63 @@ interface Status {
   state?: { kind: string };
 }
 
-/** Full indexing is on unless the app runs in Basic mode. */
+/** Full indexing is on unless the app searches the user's folders only
+ *  ("userMode"): its state in words, and the button that changes it
+ *  behind Windows' administrator prompt. */
 function fullRow() {
   if (!mode) return "";
   const on = mode !== "userMode";
   return (
-    `<div class="row"><div class="lb"><b>${esc(L("fullIndexing"))}</b><small>${esc(L(on ? "fullOnHint" : "fullOffHint"))}</small>` +
+    `<div class="row"><div class="lb"><b id="full-l">${esc(L("fullIndexing"))}</b><small id="full-h">${esc(L(on ? "fullOnHint" : "fullOffHint"))}</small>` +
+    `<small id="full-uac">${esc(L("uacHint"))}</small>` +
     `${fullNote ? `<span class="ok" role="status">${esc(fullNote)}</span>` : ""}${err("full")}</div>` +
-    `<button class="btn" id="full"${fullBusy ? " disabled" : ""}>${esc(L(on ? "turnOff" : "turnOn"))}</button></div>`
+    `<span class="state${on ? " on" : ""}" id="full-state">${esc(L(on ? "stateOn" : "stateOff"))}</span>` +
+    `<button class="btn" id="full" aria-describedby="full-state full-h full-uac"${fullBusy ? " disabled" : ""}>${UAC_SVG}${esc(L(on ? "turnOff" : "turnOn"))}</button></div>`
+  );
+}
+
+/** "Clear history", or while armed its Clear and Cancel. Cancel sits
+ *  where the first button was, so a double click cancels. */
+function historyRow() {
+  const status = clearArmed ? L("clearAsk") : note;
+  const buttons = clearArmed
+    ? `<button class="btn danger" id="clear-yes" aria-describedby="hist-h">${esc(L("clearYes"))}</button>` +
+      `<button class="btn" id="clear-no">${esc(L("cancel"))}</button>`
+    : `<button class="btn" id="clear" aria-describedby="hist-h">${esc(L("clearHistory"))}</button>`;
+  return (
+    `<div class="row">` +
+    label("historyLabel", "historyHint", "hist-h", status ? `<span class="${clearArmed ? "ask" : "ok"}" role="status">${esc(status)}</span>` : "") +
+    `<div class="bt">${buttons}</div></div>`
+  );
+}
+
+/** Stops waiting for the second press of "Clear history". */
+function disarmClear() {
+  clearArmed = false;
+  window.clearTimeout(clearTimer);
+  clearTimer = 0;
+}
+
+async function readRestart() {
+  restartPending = await invoke<boolean>("restart_pending").catch(() => false);
+}
+
+/** Shown while a setting marked "Applies after Flint restarts" waits. */
+function restartBar() {
+  if (!restartPending) return "";
+  return (
+    `<div class="restart" role="status"><span>${esc(L("restartNeeded"))}</span>` +
+    `<button class="btn pr" id="restart-app">${esc(L("restartNow"))}</button></div>`
+  );
+}
+
+function helpCard() {
+  if (!s) return "";
+  return (
+    `<h2>${esc(L("secHelp"))}</h2><div class="card">` +
+    `<div class="row col">${label("shortcutsTitle")}${shortcutsHtml(s.hotkey, s.language)}</div>` +
+    `<div class="row">${label("welcomeLabel", "welcomeAgainHint", "welcome-h", welcomeNote ? `<span class="ok" role="status">${esc(welcomeNote)}</span>` : "")}` +
+    `<button class="btn" id="welcome-again" aria-describedby="welcome-h">${esc(L("welcomeAgain"))}</button></div></div>`
   );
 }
 
@@ -145,7 +216,7 @@ function updatesCard() {
   const install = upd.found ? `<button class="btn" id="install-update"${updBusy ? " disabled" : ""}>${esc(L("installUpdate"))}</button>` : "";
   return (
     head +
-    `<div class="row"><div class="lb"><b>${esc(L("autoUpdate"))}</b><small>${esc(L("autoUpdateHint"))}</small></div>${sw("updates", s.checkUpdates, "autoUpdate")}</div>` +
+    `<div class="row">${label("autoUpdate", "autoUpdateHint", "updates-h")}${sw("updates", s.checkUpdates, "autoUpdate", "updates-h")}</div>` +
     `<div class="row"><div class="lb">${status ? `<span class="ok" role="status">${esc(status)}</span>` : ""}</div>` +
     `${install}<button class="btn" id="check-update"${updBusy ? " disabled" : ""}>${esc(L("checkNow"))}</button></div></div>`
   );
@@ -158,39 +229,47 @@ function render() {
   if (s.theme === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = s.theme;
   document.title = L("settingsTitle");
+  const shown = hotkeyLabel(s.hotkey, s.language);
   const keys = capturing
     ? esc(L("hotkeyPress"))
-    : s.hotkey
+    : shown
         .split("+")
         .map((k) => `<span class="k">${esc(k)}</span>`)
         .join("");
+  // the caps are drawn; the name is read as "Shortcut: Alt+Space"
+  const hkName = capturing ? L("hotkeyPress") : `${L("hotkey")}: ${shown}`;
   root.innerHTML =
     `<h1>${esc(L("settingsTitle"))}</h1>` +
     `<h2>${esc(L("secGeneral"))}</h2><div class="card">` +
-    `<div class="row"><div class="lb"><b id="hk-l">${esc(L("hotkey"))}</b><small>${esc(L("hotkeyHint"))}</small>${err("hotkey")}</div>` +
-    `<button class="hk${capturing ? " cap" : ""}" id="hk" aria-labelledby="hk-l" aria-describedby="hk-v"><span id="hk-v">${keys}</span></button></div>` +
-    `<div class="row"><div class="lb"><b>${esc(L("launchAtStartup"))}</b><small>${esc(L("launchHint"))}</small>${err("launchAtStartup")}</div>${sw("startup", s.launchAtStartup, "launchAtStartup")}</div>` +
-    `<div class="row"><div class="lb"><b>${esc(L("theme"))}</b></div>${seg("theme", "theme", s.theme, [
+    `<div class="row">${label("hotkey", "hotkeyHint", "hk-h", err("hotkey"))}` +
+    `<button class="hk${capturing ? " cap" : ""}" id="hk" aria-label="${esc(hkName)}" aria-describedby="hk-h"><span aria-hidden="true">${keys}</span></button></div>` +
+    `<div class="row">${label("launchAtStartup", "launchHint", "startup-h", err("launchAtStartup"))}${sw("startup", s.launchAtStartup, "launchAtStartup", "startup-h")}</div>` +
+    `<div class="row">${label("theme")}${seg("theme", "theme", s.theme, [
       ["system", L("themeSystem")],
       ["dark", L("themeDark")],
       ["light", L("themeLight")],
     ])}</div>` +
-    `<div class="row"><div class="lb"><b>${esc(L("language"))}</b></div>${seg("language", "language", s.language, [
+    `<div class="row">${label("language")}${seg("language", "language", s.language, [
       ["en", "English"],
       ["tr", "Türkçe"],
     ])}</div></div>` +
     `<h2>${esc(L("secIndex"))}</h2><div class="card">` +
     fullRow() +
-    `<div class="row col"><div class="lb"><b>${esc(L("drives"))}</b></div><div>${volumes.map(driveState).join("") || esc(L("none"))}</div></div>` +
-    `<div class="row col"><div class="lb"><b>${esc(L("excluded"))}</b><small>${esc(L("excludedHint"))}</small></div>${folders("excludedFolders", s.excludedFolders)}</div>` +
-    `<div class="row col"><div class="lb"><b>${esc(L("aiHidden"))}</b><small>${esc(L("aiHiddenHint"))}</small></div>${folders("aiHiddenFolders", s.aiHiddenFolders)}</div>` +
-    `<div class="row col"><div class="lb"><b>${esc(L("extraFolders"))}</b><small>${esc(L("extraHint"))}</small></div>${folders("extraFolders", s.extraFolders)}</div>` +
-    `<div class="row"><div class="lb"><b>${esc(L("appData"))}</b><small>${esc(L("appDataHint"))}</small></div>${sw("appdata", s.indexAppData, "appData")}</div></div>` +
+    `<div class="row col">${label("drives")}<div>${volumes.map(driveState).join("") || esc(L("none"))}</div></div>` +
+    `<div class="row col">${label("extraFolders", "extraHint", "extra-h")}${folders("extraFolders", s.extraFolders, "extra-h")}</div>` +
+    `<div class="row col">${label("excluded", "excludedHint", "excl-h")}${folders("excludedFolders", s.excludedFolders, "excl-h")}</div>` +
+    `<div class="row">${label("appData", "appDataHint", "appdata-h")}${sw("appdata", s.indexAppData, "appData", "appdata-h")}</div></div>` +
+    `<h2>${esc(L("secPrivacy"))}</h2><div class="card">` +
+    `<div class="row col">${label("aiHidden", "aiHiddenHint", "ai-h", `<small class="tech" id="ai-t">${esc(L("aiHiddenTech"))}</small>`)}` +
+    `${folders("aiHiddenFolders", s.aiHiddenFolders, "ai-h ai-t")}</div></div>` +
     `<h2>${esc(L("secHistory"))}</h2><div class="card">` +
-    `<div class="row"><div class="lb"><b>${esc(L("useRecent"))}</b><small>${esc(L("useRecentHint"))}</small></div>${sw("recent", s.useWindowsRecent, "useRecent")}</div>` +
-    `<div class="row"><div class="lb">${note ? `<span class="ok" role="status">${esc(note)}</span>` : ""}</div><button class="btn" id="clear">${esc(L("clearHistory"))}</button></div></div>` +
+    `<div class="row">${label("useRecent", "useRecentHint", "recent-h")}${sw("recent", s.useWindowsRecent, "useRecent", "recent-h")}</div>` +
+    historyRow() +
+    `</div>` +
     updatesCard() +
-    err("save");
+    helpCard() +
+    err("save") +
+    restartBar();
   // the focus stays where it was (every control has an id); a removed
   // folder's button hands it to its neighbour
   const target = [focused, ...focusNext].map((id) => id && document.getElementById(id)).find((el) => el);
@@ -221,6 +300,7 @@ async function saveNow(patch: Partial<Settings>) {
     }
     s = await invoke<Settings>("get_settings");
   }
+  await readRestart();
   render();
 }
 
@@ -262,10 +342,36 @@ root.addEventListener("click", async (e) => {
     }
   }
   else if (el.id === "clear") {
+    // the first press only asks; the second (Clear) acts
+    note = "";
+    clearArmed = true;
+    focusNext = ["clear-no"];
+    render();
+    clearTimer = window.setTimeout(() => {
+      disarmClear();
+      focusNext = ["clear"];
+      render();
+    }, CONFIRM_MS);
+  } else if (el.id === "clear-no") {
+    disarmClear();
+    focusNext = ["clear"];
+    render();
+  } else if (el.id === "clear-yes") {
+    disarmClear();
+    focusNext = ["clear"];
     await invoke("clear_history").then(
       () => (note = L("cleared")),
       (m) => (errors = { save: String(m) }),
     );
+    render();
+  } else if (el.id === "restart-app") {
+    await invoke("restart_app").catch((m) => {
+      errors = { save: String(m) };
+      render();
+    });
+  } else if (el.id === "welcome-again") {
+    localStorage.removeItem(WELCOMED);
+    welcomeNote = L("welcomeAgainDone");
     render();
   } else if (el.dataset.v && el.parentElement?.id === "theme") void save({ theme: el.dataset.v as Settings["theme"] });
   else if (el.dataset.v && el.parentElement?.id === "language") void save({ language: el.dataset.v as Lang });
@@ -321,6 +427,7 @@ document.addEventListener("keydown", (e) => {
 async function load() {
   s = await invoke<Settings>("get_settings");
   await readStatus();
+  await readRestart();
   upd = await invoke<UpdateState>("update_state").catch(() => null);
   render();
 }
