@@ -63,7 +63,11 @@ let welcomeNote = "";
 /** "Clear history" pressed once: Clear and Cancel show for CONFIRM_MS. */
 let clearArmed = false;
 let clearTimer = 0;
+let clearArmedAt = 0;
 const CONFIRM_MS = 5000;
+/** Clear ignores presses this soon after arming: the second click of a
+ *  double click on "Clear history" can land on the redrawn Clear. */
+const CLEAR_GUARD_MS = 500;
 /** The launcher shows its first-run screen while this is unset. */
 const WELCOMED = "flint.welcomed";
 /** The outcome of "Check now" / "Install", shown in the Updates card. */
@@ -133,8 +137,8 @@ function fullRow() {
   );
 }
 
-/** "Clear history", or while armed its Clear and Cancel. Cancel sits
- *  where the first button was, so a double click cancels. */
+/** "Clear history", or while armed its Clear and Cancel. Clear ignores
+ *  presses in its first CLEAR_GUARD_MS, so a double click never clears. */
 function historyRow() {
   const status = clearArmed ? L("clearAsk") : note;
   const buttons = clearArmed
@@ -345,6 +349,7 @@ root.addEventListener("click", async (e) => {
     // the first press only asks; the second (Clear) acts
     note = "";
     clearArmed = true;
+    clearArmedAt = Date.now();
     focusNext = ["clear-no"];
     render();
     clearTimer = window.setTimeout(() => {
@@ -357,6 +362,7 @@ root.addEventListener("click", async (e) => {
     focusNext = ["clear"];
     render();
   } else if (el.id === "clear-yes") {
+    if (Date.now() - clearArmedAt < CLEAR_GUARD_MS) return;
     disarmClear();
     focusNext = ["clear"];
     await invoke("clear_history").then(

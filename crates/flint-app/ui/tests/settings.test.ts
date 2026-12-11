@@ -106,18 +106,32 @@ describe("settings_layout", () => {
 });
 
 describe("clear_history_confirm", () => {
-  it("asks first, clears on the second press only", async () => {
+  it("asks first, clears on a deliberate second press only", async () => {
     await openSettings();
+    vi.useFakeTimers();
     $("clear")!.click();
-    await flush();
+    await vi.advanceTimersByTimeAsync(0);
     expect(called("clear_history")).toBe(0);
     expect($("clear")).toBeNull();
     expect(document.activeElement?.id).toBe("clear-no");
+    await vi.advanceTimersByTimeAsync(600);
     $("clear-yes")!.click();
-    await flush();
+    await vi.advanceTimersByTimeAsync(0);
     expect(called("clear_history")).toBe(1);
     expect($("clear")).not.toBeNull();
     expect(document.body.textContent).toContain("History cleared");
+  });
+  it("a double click does not clear: Clear ignores the press that armed it", async () => {
+    await openSettings();
+    vi.useFakeTimers();
+    $("clear")!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    // the second click of a double click lands on the redrawn row's Clear
+    await vi.advanceTimersByTimeAsync(120);
+    $("clear-yes")!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(called("clear_history")).toBe(0);
+    expect($("clear-yes")).not.toBeNull();
   });
   it("Cancel and the timeout leave the history alone", async () => {
     await openSettings();

@@ -36,13 +36,10 @@ struct Entry {
     opens: Vec<u32>,
     /// Opened through Flint at least once (not only taken from Windows'
     /// recent items). Entries saved before this field existed count as
-    /// Flint's own.
-    #[serde(default = "own_by_default")]
+    /// Windows': seeding stored those items as opens, so they cannot be
+    /// told apart; the next open through Flint marks an entry as its own.
+    #[serde(default)]
     own: bool,
-}
-
-fn own_by_default() -> bool {
-    true
 }
 
 #[derive(Serialize, Deserialize)]
@@ -421,14 +418,18 @@ mod tests {
             !h.recent(NOW, false)
                 .contains(&r"C:\win-new.pdf".to_string())
         );
-        // a history saved before the flag existed is Flint's own
+        // a history saved before the flag existed may hold Windows' recent
+        // items (seeding stored them as opens), so its entries count as
+        // Windows': listed only with that setting on, after Flint's own
         let f = tmp("recent-old").join("h.json");
         std::fs::write(
             &f,
             br#"{"version":1,"entries":[{"path":"C:\\a.txt","opens":[1]}]}"#,
         )
         .unwrap();
-        assert_eq!(History::load(&f).recent(NOW, false), [r"C:\a.txt"]);
+        let old = History::load(&f);
+        assert!(old.recent(NOW, false).is_empty());
+        assert_eq!(old.recent(NOW, true), [r"C:\a.txt"]);
     }
 
     #[test]

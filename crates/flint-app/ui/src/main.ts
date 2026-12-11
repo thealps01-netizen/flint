@@ -153,6 +153,8 @@ function renderStatus() {
 }
 
 function showFlash(text: string, ms = 1600) {
+  // a later outcome replaces an earlier failed open or copy
+  failure = null;
   flash = text;
   renderStatus();
   announce(text);
@@ -706,6 +708,7 @@ function markPaint(answered: number, engineMs: number) {
 let ticker = 0;
 listen<boolean>("flint://shown", (e) => {
   emptyView.shown();
+  clearFailure(); // a failure belongs to the opening it happened in
   win.classList.toggle("opaque", !e.payload);
   win.classList.remove("enter");
   void win.offsetWidth; // restart the entrance animation
