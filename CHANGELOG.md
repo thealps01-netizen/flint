@@ -3,7 +3,7 @@
 All notable changes to Flint are listed here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.10 — 2026-12-11
 
 - The launcher window is easier to use from the keyboard and says more
   clearly what is going on:
