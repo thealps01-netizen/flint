@@ -40,3 +40,36 @@ export function segments(name: string, ranges: [number, number][]): Segment[] {
   if (at < len) out.push({ text: name.slice(at), hit: false });
   return out;
 }
+
+/** One character folded for matching: no case, no accents, ı = i. */
+const fold = (c: string) =>
+  c.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("tr").replace(/ı/g, "i");
+
+/**
+ * Where each of `words` first occurs in `text`, ignoring case and accents
+ * ("butce" finds "Bütçe"): half-open UTF-16 ranges on `text`, for
+ * `segments`. Words not found give no range.
+ */
+export function findWords(text: string, words: string[]): [number, number][] {
+  let folded = "";
+  const from: number[] = []; // folded index → index in text
+  for (let i = 0; i < text.length; i++) {
+    const f = fold(text[i]);
+    for (let k = 0; k < f.length; k++) from.push(i);
+    folded += f;
+  }
+  const out: [number, number][] = [];
+  for (const w of words) {
+    const fw = [...w].map(fold).join("");
+    if (!fw) continue;
+    const at = folded.indexOf(fw);
+    if (at >= 0) out.push([from[at], from[at + fw.length - 1] + 1]);
+  }
+  return out;
+}
+
+/** The words of a query, as the engine splits them. */
+export const queryWords = (q: string) => q.trim().split(/\s+/).filter(Boolean);
+
+/** Whether `text` holds `word`, ignoring case and accents. */
+export const holds = (text: string, word: string) => findWords(text, [word]).length > 0;

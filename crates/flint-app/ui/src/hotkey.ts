@@ -1,3 +1,5 @@
+import { t, type Lang } from "./i18n";
+
 /** A key press in the hotkey field. */
 interface Press {
   code: string;
@@ -30,4 +32,12 @@ export function hotkeyName(e: Press): string | null {
   const shiftOnly = mods.length === 1 && e.shiftKey;
   if (!key || mods.length === 0 || shiftOnly) return "";
   return [...mods, key].join("+");
+}
+
+/** A hotkey as shown and read aloud: "Alt+Space", in Turkish "Alt+Boşluk". */
+export function hotkeyLabel(hotkey: string, lang: Lang): string {
+  return hotkey
+    .split("+")
+    .map((k) => (k === "Space" ? t(lang, "keySpace") : k))
+    .join("+");
 }

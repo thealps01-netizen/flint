@@ -128,6 +128,14 @@ pub fn change_hotkey(
     Ok(())
 }
 
+/// Whether `now` differs from the settings Flint `started` with in one
+/// that takes effect only at a start ("Applies after Flint restarts" in
+/// Settings): the extra folders and the app data folders. The rest apply
+/// at once.
+pub fn needs_restart(started: &Settings, now: &Settings) -> bool {
+    started.extra_folders != now.extra_folders || started.index_app_data != now.index_app_data
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -271,5 +279,32 @@ mod tests {
         assert!(is_excluded(r"C:\Users\X\Private\b.txt", &hidden));
         // the app's own results leave out only the excluded folders
         assert_eq!(exclusion_keys(&s.excluded_folders), [r"c:\data"]);
+    }
+
+    #[test]
+    fn only_settings_read_at_start_ask_for_a_restart() {
+        let started = Settings::default();
+        // applied at once: no restart
+        let now = Settings {
+            theme: Theme::Dark,
+            language: Lang::Tr,
+            excluded_folders: vec![r"C:\Data".into()],
+            ai_hidden_folders: Vec::new(),
+            check_updates: false,
+            ..Settings::default()
+        };
+        assert!(!needs_restart(&started, &now));
+        let more = Settings {
+            extra_folders: vec![r"D:\Projeler".into()],
+            ..Settings::default()
+        };
+        assert!(needs_restart(&started, &more));
+        let app_data = Settings {
+            index_app_data: true,
+            ..Settings::default()
+        };
+        assert!(needs_restart(&started, &app_data));
+        // a change undone before restarting asks for nothing
+        assert!(!needs_restart(&started, &Settings::default()));
     }
 }

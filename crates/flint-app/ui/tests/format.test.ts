@@ -38,4 +38,18 @@ describe("formatDate", () => {
     expect(formatDate(ago(20 * 3600), NOW, "tr")).toBe("Dün");
     expect(formatDate(Date.UTC(2026, 9, 14, 12) / 1000, NOW, "tr")).toBe("14 Eki");
   });
+  it("counts two or more days in both languages (never \"evvelsi gün\")", () => {
+    expect(formatDate(ago(2 * 86400), NOW, "tr")).toBe("2 gün önce");
+    expect(formatDate(ago(2 * 86400), NOW, "en")).toBe("2 days ago");
+    expect(formatDate(ago(5 * 86400), NOW, "tr")).toBe("5 gün önce");
+    expect(formatDate(ago(30 * 3600), NOW, "tr")).toBe("Dün");
+  });
+  it("starts every date with a capital or a digit", () => {
+    for (const lang of ["en", "tr"] as const) {
+      for (const s of [20, 60, 5 * 60, 3600, 2 * 3600, 20 * 3600, 2 * 86400, 6 * 86400, 30 * 86400]) {
+        const d = formatDate(ago(s), NOW, lang);
+        expect(d.charAt(0), `${lang} ${s}: ${d}`).toMatch(/[0-9A-ZÇĞİÖŞÜ]/);
+      }
+    }
+  });
 });

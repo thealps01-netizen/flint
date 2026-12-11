@@ -12,6 +12,9 @@
   --muted: #9C9CB2;
   --icon: #A9A9BF;
   --accent: #7C5CFF;
+  /* filled buttons with white text: 5.5:1 (the brand accent is 4.35:1),
+     the same in both themes */
+  --accent-strong: #6A48F0;
   --caret: #9C85FF;
   --match: #B9A9FF;
   --sel: rgba(124, 92, 255, .24);

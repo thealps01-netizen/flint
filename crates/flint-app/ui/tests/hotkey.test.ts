@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hotkeyName } from "../src/hotkey";
+import { hotkeyLabel, hotkeyName } from "../src/hotkey";
 
 const k = (code: string, mods: Partial<Record<"ctrlKey" | "altKey" | "shiftKey" | "metaKey", boolean>> = {}) => ({
   code,
@@ -26,5 +26,13 @@ describe("hotkey_capture", () => {
     expect(hotkeyName(k("KeyK"))).toBe(""); // no modifier
     expect(hotkeyName(k("KeyK", { shiftKey: true }))).toBe(""); // would take a typed letter
     expect(hotkeyName(k("ArrowUp", { ctrlKey: true }))).toBe(""); // a key the app does not accept
+  });
+});
+
+describe("hotkey_label", () => {
+  it("names Space in the interface language, the rest as printed on the keys", () => {
+    expect(hotkeyLabel("Alt+Space", "en")).toBe("Alt+Space");
+    expect(hotkeyLabel("Alt+Space", "tr")).toBe("Alt+Boşluk");
+    expect(hotkeyLabel("Ctrl+Alt+K", "tr")).toBe("Ctrl+Alt+K");
   });
 });

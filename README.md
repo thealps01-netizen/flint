@@ -27,7 +27,7 @@ Flint searches file and folder **names**, not the text inside files.
 4. The installer asks whether to turn on **full indexing**:
    - **Yes (recommended):** a small background service (`FlintIndexer`)
      indexes every NTFS drive and keeps the index up to date.
-   - **No:** Flint indexes only your own folders (basic mode).
+   - **No:** Flint indexes only your own folders (**your folders only**).
 
    You can turn full indexing on or off later in **Settings → Indexing**
    (Windows asks for administrator permission each time).
@@ -37,7 +37,7 @@ Flint searches file and folder **names**, not the text inside files.
    on the PC: they hold program caches and settings, and most of a
    disk's entries, so Windows' own search leaves them out by default too.
    The Start menu shortcuts kept there are still indexed. **Settings →
-   Search app data folders** brings your own app data folders back (a
+   Search apps and caches** brings your own app data folders back (a
    few games keep their saves there).
 
 Needs Windows 10 version 22H2 or Windows 11, 64-bit. The installer adds
@@ -79,11 +79,23 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 |---|---|
 | Alt+Space | Show or hide Flint (change it in Settings) |
 | ↑ ↓, Page Up/Down | Move through the results |
-| Enter | Open |
+| Ctrl+Home, Ctrl+End | Jump to the first or last result |
+| Enter | Open (with no results: run the shorter search Flint offers) |
 | Ctrl+Enter | Show in folder |
 | Ctrl+C | Copy the path |
+| Tab | Move between the search field and the buttons |
 | Ctrl+, | Settings |
 | Esc | Hide |
+| ? (in the empty search field) | List these keys |
+
+Enter, Ctrl+Enter and Ctrl+C act on the selected file while the search
+field has focus; on a focused button, Enter and Space press that button.
+**Settings → Keyboard shortcuts & help** lists the same keys and can show
+the welcome screen again.
+
+With the search field empty, Flint lists the files you opened last and
+most often, the newest selected: press the hotkey, then Enter, to open
+the last file again.
 
 Separate words narrow the search, and each word may match a folder in the
 path: `finans butce` finds `…\Finans\…\Bütçe_2026.xlsx`.
@@ -106,8 +118,8 @@ nothing else to download.
 - It sees what the Flint app sees, and only while Flint's index runs
   (the app, or the service with Full indexing). An index that does not
   answer within 2 seconds is skipped and the answer says so.
-- Folders in **Settings → Excluded folders** and **Hidden from AI
-  assistants** are never returned, also when they were picked through a
+- Folders in **Settings → Indexing → Excluded folders** and **Settings →
+  Privacy → Hidden from AI assistants** are never returned, also when they were picked through a
   junction or link. When Flint's settings cannot be read, the tool shows
   nothing. These settings limit only what Flint's search returns: an
   assistant with its own file tools can still open those folders.
@@ -204,7 +216,7 @@ Flint's modes, with its method and limits:
 [everything-comparison.md](docs/benchmarks/everything-comparison.md).
 In short:
 
-- Over the same folders (Basic mode) the two start and use memory about
+- Over the same folders (your folders only) the two start and use memory about
   the same.
 - Over the whole of C: (Full indexing) Everything builds its first index
   in less time and uses less memory per entry; after a restart Flint

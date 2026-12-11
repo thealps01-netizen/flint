@@ -23,22 +23,27 @@ h2 { margin: 26px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted);
 .lb small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 .err { color: var(--warn-text); background: var(--warn); border-radius: 7px; padding: 6px 10px; font-size: 12.5px; margin: 6px 0 0; }
 .ok { color: var(--match); font-size: 12.5px; }
+.ask { display: block; margin-top: 4px; color: var(--text); font-size: 12.5px; font-weight: 500; }
+.lb small.tech { margin-top: 4px; font-size: 12px; }
 
 .k { display: inline-block; min-width: 24px; padding: 3px 8px; border-radius: 6px; background: var(--key-bg); border: 1px solid var(--key-edge); border-bottom-color: var(--line-soft); font-size: 12px; line-height: 16px; text-align: center; color: var(--key-text); }
 .hk { display: flex; gap: 4px; align-items: center; padding: 6px; border-radius: 9px; border: 1px solid var(--line); min-width: 150px; justify-content: center; }
 .hk:hover { background: var(--hover); }
 .hk.cap { border-color: var(--sel-edge); background: var(--sel); color: var(--text); font-size: 12.5px; padding: 8px 12px; }
 
-.sw { width: 40px; height: 22px; border-radius: 11px; background: var(--key-bg); border: 1px solid var(--key-edge); position: relative; flex: none; transition: background 120ms ease-out; }
+/* the off track's edge in --muted: at least 3:1 against the card in both themes */
+.sw { width: 40px; height: 22px; border-radius: 11px; background: var(--key-bg); border: 1px solid var(--muted); position: relative; flex: none; transition: background 120ms ease-out; }
 .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform 120ms ease-out, background 120ms ease-out; }
-.sw[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+.sw[aria-checked="true"] { background: var(--accent-strong); border-color: var(--accent-strong); }
 .sw[aria-checked="true"]::after { transform: translateX(18px); background: #fff; }
 @media (prefers-reduced-motion: reduce) { .sw, .sw::after { transition: none; } }
 
 .seg { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--key-bg); border: 1px solid var(--line); flex: none; }
 .seg button { padding: 5px 12px; border-radius: 7px; font-size: 13px; color: var(--muted); }
-.seg button[aria-checked="true"] { background: var(--accent); color: #fff; }
+.seg button[aria-checked="true"] { background: var(--accent-strong); color: #fff; }
 .seg button:not([aria-checked="true"]):hover { color: var(--text); }
+/* a violet ring vanishes next to a violet fill */
+.seg button[aria-checked="true"]:focus-visible, .sw[aria-checked="true"]:focus-visible { outline-color: var(--text); }
 
 .fl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .fl li { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 10px; border-radius: 8px; background: var(--key-bg); font-size: 13px; }
@@ -49,6 +54,27 @@ h2 { margin: 26px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted);
 .x svg, .btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .btn { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; flex: none; }
 .btn:hover { background: var(--hover); }
+.btn:disabled { opacity: .55; }
+.btn svg.uac { width: 14px; height: 14px; stroke: none; }
+.btn.pr { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+.btn.pr:hover { background: var(--accent); }
+.btn.pr:focus-visible { outline-color: var(--text); }
+.btn.danger { background: var(--warn); border-color: transparent; color: var(--warn-text); font-weight: 600; }
+.bt { display: flex; gap: 8px; flex: none; }
+.row:not(.col) > .btn { align-self: center; }
+
+/* Full indexing's state, next to the button that changes it */
+.state { flex: none; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+.state.on { color: var(--match); background: var(--sel); border-color: var(--sel-edge); }
+
+/* "Restart Flint to apply": stays in view while the page scrolls */
+.restart { position: sticky; bottom: 16px; margin-top: 22px; display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 16px; border-radius: 12px; border: 1px solid var(--sel-edge); background: linear-gradient(var(--banner), var(--banner)), var(--surface-solid); box-shadow: 0 10px 28px rgba(0, 0, 0, .28); font-size: 13px; }
+.restart span { flex: 1; }
+
+/* keyboard shortcuts: key caps, then what they do */
+.sc { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; font-size: 13px; }
+.sc li { display: grid; grid-template-columns: 160px 1fr; gap: 14px; align-items: center; }
+.sc .ks { display: flex; flex-wrap: wrap; gap: 4px; }
 
 .dv { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; font-size: 13px; font-variant-numeric: tabular-nums; }
 .dv + .dv { margin-top: 6px; }
